@@ -25,6 +25,10 @@ In `src/index.js` the AI registered `express.static('public')` after the catch-a
 
 The smoke-test script stopped the wrong process ID, so the first test server kept running on port 3055. The second test started a new server that couldn't bind the port and exited, while the old server (old code) kept answering. The test looked like the fix had failed. `Get-NetTCPConnection -LocalPort 3055` showed the real owner, and the AI killed it by port and re-ran the test. Lesson: when a fix "doesn't work", check what is actually listening on the port first.
 
+### 4. The first `git commit` command failed (PowerShell here-string)
+
+The AI tried `git commit -F - @'...'@` in Windows PowerShell 5.1. PowerShell passed the message as an argument instead of piping it, so git saw the text as file names and errored ("pathspec ... did not match"). Nothing was committed and no harm was done. Fix: write the message to a file in the scratchpad folder and run `git commit -F <that file>`.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).

@@ -13,6 +13,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 5 | Step 0 | Sent a screenshot of Supabase's "Connect" dialog, then the GitHub repo URL: "commit the code but i will push it myself". Later a screenshot of the live placeholder page, and Vercel's Framework Settings plus the `{"error":"Not found"}` page. |
 | 6 | Step 1 | "okay it works next" (landing page listing products, plus the product page). |
 | 7 | Step 2 | "go" (search: filter sidebar with text search, activity, rent/buy, condition and price range). |
+| 8 | Step 3 | "go" (cart: plain-JS `cart.js` with the same localStorage key, cart page, and "Add to cart" on the product page). |
 
 ## 2. Mistakes and failed commands
 
@@ -54,6 +55,11 @@ My PowerShell test called `.Substring()` on an empty response and threw an error
 
 My first check of the test server (`Invoke-RestMethod` on port 3100) failed with "Unable to connect" because the server needed more than the 2-second sleep to start. The browser connected a moment later, and the server log confirmed it was fine. Not a code bug; I confirmed with `Get-NetTCPConnection` and the log before trusting any test result.
 
+### 10. Step 3: two wrong test results that were bugs in my test script
+
+- "Remove all" seemed to leave 2 items in the cart. The test had collected all Remove buttons first, but the page redraws after each click, so the other buttons were already detached and clicking them did nothing. Re-testing by always clicking the first current button showed the cart empties correctly ("Your cart is empty").
+- The "other tab" check looked wrong at first (header 4, 3 rows), but those numbers were right once I counted the items. Lesson: work out the expected numbers before reading the result.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
@@ -61,4 +67,7 @@ My first check of the test server (`Invoke-RestMethod` on port 3100) failed with
 - The search box uses `ILIKE '%term%'`, so a `%` or `_` typed by the user acts as a wildcard (e.g. `q=%` matches everything). It's harmless (SQL injection is still blocked by `$1` parameters) and came from the midterm, so I left it.
 - Filters come back from the URL through `filtersFromUrl()`, which only accepts values the form could produce, so a hand-edited URL like `?activity=zzz&minPrice=abc` is ignored instead of showing a 400 error.
 - Seed data has no "Fair" used items yet, so the Fair filter shows "No gear matches". The option exists because the condition policy has the grade.
+- The cart never edits its array in place: every change builds a new array (`commit()` saves it and fires `cart:change`). `layout.js` imports `itemCount` from `cart.js` so the header count and the cart share one source of truth. The `storage` event makes a second open tab update too.
+- Anything read back from localStorage is checked (`isValidItem`), because it can be edited in DevTools. Prices shown in the cart are re-read from the API (`syncPrices`), and the server will recompute the total at checkout in step 4, so a tampered price can never be charged.
+- "Continue to checkout" links to `/checkout.html`, which doesn't exist until step 4, so it shows our JSON "Not found" for now.
 - `q` in `/api/products` could be an array (`?q=a&q=b`), which crashed the midterm code with a 500. `products.js` now forces it to a string.

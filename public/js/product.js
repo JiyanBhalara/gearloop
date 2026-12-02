@@ -1,5 +1,6 @@
 import { getProduct } from './api.js';
 import { money, esc } from './format.js';
+import { addToCart, MAX_QTY } from './cart.js';
 
 const statusEl = document.getElementById('status');
 const errorEl = document.getElementById('error');
@@ -53,7 +54,7 @@ function renderNote(selected, purchases) {
   return selected.kind === 'rent' ? '<p class="rent-to-own">This item is rental only.</p>' : '';
 }
 
-// Re-draws only the purchase box when the chosen option changes.
+// Re-draws only the option list (not the button) when the chosen option changes.
 function renderOptions(box, product, selectedId) {
   const rentals = product.options.filter((o) => o.kind === 'rent');
   const purchases = product.options.filter((o) => o.kind === 'buy');
@@ -80,16 +81,30 @@ function renderProduct(product) {
         ${hasUsed ? '<dt>Certified used</dt><dd>Every returned item is cleaned, checked against a parts list and tested before resale</dd>' : ''}
       </dl>
     </section>
-    <form class="options" id="options"></form>`;
+    <form class="options" id="options">
+      <div id="option-list"></div>
+      <button type="submit" class="button">Add to cart</button>
+      <p id="added" class="added" aria-live="polite"></p>
+    </form>`;
 
   const form = document.getElementById('options');
+  const list = document.getElementById('option-list');
+  const added = document.getElementById('added');
   let selectedId = product.options[0].id; // pre-select the first option (cheapest rental if there is one)
-  renderOptions(form, product, selectedId);
+  renderOptions(list, product, selectedId);
+
   form.addEventListener('change', (e) => {
     selectedId = Number(e.target.value);
-    renderOptions(form, product, selectedId);
+    renderOptions(list, product, selectedId);
+    added.textContent = ''; // the old "Added: ..." message is about a different option now
   });
-  form.addEventListener('submit', (e) => e.preventDefault()); // "Add to cart" arrives in step 3
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const selected = product.options.find((o) => o.id === selectedId);
+    added.innerHTML = addToCart(product, selected)
+      ? `Added: ${esc(selected.label)}. <a href="/cart.html">View cart →</a>`
+      : `You already have the maximum of ${MAX_QTY} of this in your cart. <a href="/cart.html">View cart →</a>`;
+  });
 }
 
 async function load() {

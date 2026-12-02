@@ -10,6 +10,8 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 2 | Step 0 prep | "IT WILL BE MY ACCOUNT. FOR SUPABASE YOU RECOMMEND" (who owns the accounts, and which Supabase region). Then: "ONLY I'M DOING THE PROJECT SO DON'T WORRY ABOUT COLLABORATOR". |
 | 3 | Step 0 prep | "okay so what i have to do before you start?" |
 | 4 | Step 0 | "go" (start step 0: repo, Express, Supabase schema, Vercel deploy). |
+| 5 | Step 0 | Sent a screenshot of Supabase's "Connect" dialog, then the GitHub repo URL: "commit the code but i will push it myself". Later a screenshot of the live placeholder page, and Vercel's Framework Settings plus the `{"error":"Not found"}` page. |
+| 6 | Step 1 | "okay it works next" (landing page listing products, plus the product page). |
 
 ## 2. Mistakes and failed commands
 
@@ -40,6 +42,12 @@ With the Express preset, `/` is handled by the Express function, while `/index.h
 ### 7. A small failed command in my live test
 
 My PowerShell test called `.Substring()` on an empty response and threw an error. It was a bug in the test script, not in the site. I added a length check before trimming output.
+
+### 8. Step 1: `hidden` ignored, and a favicon 404
+
+- Vue's `v-if`/`v-show` are gone in plain JS, so the pages use the `hidden` attribute. The AI noticed before testing that the midterm CSS rule `.product { display: grid }` would override `hidden` (author CSS beats the browser default), so the product box would show while loading. Fix: `[hidden] { display: none !important; }` in `style.css`.
+- The first browser check showed a console error: `/favicon.ico` returned 404. Fix: `public/favicon.svg`, linked from `layout.js` so every page gets it.
+- Vue escaped text automatically. In plain JS the AI added an `esc()` helper in `format.js` for everything put into `innerHTML`, so a product name like `<b>` can't inject markup.
 
 ## 3. Ideas / decisions
 

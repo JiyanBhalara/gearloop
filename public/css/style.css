@@ -1,0 +1,257 @@
+/* GearLoop styles. One plain CSS file, system fonts only. */
+:root {
+  --paper: #f5f2ea;
+  --card: #fbfaf6;
+  --ink: #1e2621;
+  --muted: #5f665f;
+  --rule: #d6cfbf;
+  --forest: #29402f;
+  --rust: #a4461d;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+/* Without this, rules like .product { display: grid } would override the hidden attribute. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+}
+
+a { color: var(--forest); }
+a:hover { color: var(--rust); }
+
+h1, h2 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+/* ---------- header / footer ---------- */
+.site-header { background: var(--forest); color: var(--paper); }
+.site-header .wrap { display: flex; align-items: baseline; gap: 14px; padding-top: 14px; padding-bottom: 14px; }
+.site-header a { color: var(--paper); text-decoration: none; }
+.logo { font: 700 1.6rem var(--serif); letter-spacing: 0.01em; }
+.tagline { font-family: var(--serif); font-style: italic; opacity: 0.8; }
+.site-header nav { margin-left: auto; display: flex; gap: 20px; }
+.site-header nav a { border-bottom: 2px solid transparent; padding-bottom: 2px; }
+.site-header nav a[aria-current="page"],
+.site-header nav a:hover { border-bottom-color: var(--paper); }
+
+main.wrap { padding-top: 28px; padding-bottom: 48px; min-height: 70vh; }
+
+.site-footer {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px; padding-bottom: 28px;
+  color: var(--muted); font-size: 0.85rem;
+}
+
+/* ---------- form controls ---------- */
+input, select, button { font: inherit; color: inherit; }
+input[type="search"], input[type="number"], input[type="text"], input[type="email"], select {
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--card);
+  border: 1px solid #b9b19f;
+  border-radius: 2px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+.link-button {
+  background: none; border: 0; padding: 0;
+  color: var(--forest); text-decoration: underline; cursor: pointer;
+}
+.link-button:hover { color: var(--rust); }
+
+/* ---------- catalog ---------- */
+.catalog { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 36px; align-items: start; }
+/* Grid items grow to fit their content by default; min-width: 0 lets the table scroll instead of widening the page. */
+.catalog > * { min-width: 0; }
+
+.filters { display: grid; gap: 20px; position: sticky; top: 16px; }
+.filters fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
+.filters legend, .field > span {
+  display: block; margin-bottom: 6px;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.filters fieldset label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.filters input[type="radio"] { accent-color: var(--forest); margin: 0; }
+.price-range { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+.price-range legend { grid-column: 1 / -1; }
+.filters .link-button { justify-self: start; font-size: 0.9rem; }
+
+.intro { margin: 0 0 18px; max-width: 60ch; font-family: var(--serif); font-size: 1.1rem; }
+.count { margin: 0 0 8px; color: var(--muted); font-size: 0.9rem; }
+.error { color: var(--rust); font-weight: 600; }
+.empty { color: var(--muted); }
+
+.table-scroll { overflow-x: auto; position: relative; } /* relative: keeps absolutely positioned children inside the scroll box */
+
+/* The catalog is a rate sheet: one row per item, one column per way to get it. */
+.rate-sheet { width: 100%; border-collapse: collapse; border-top: 2px solid var(--ink); }
+.rate-sheet thead th {
+  padding: 8px 10px; text-align: left; vertical-align: bottom;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--ink);
+}
+.rate-sheet tbody th, .rate-sheet td { padding: 12px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.rate-sheet tbody th { text-align: left; font-weight: 400; }
+.rate-sheet tbody tr:hover { background: #ece7da; }
+.rate-sheet .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rate-sheet small { display: block; color: var(--muted); font-size: 0.78rem; }
+.rate-sheet .none { color: #a7a091; }
+.rate-sheet tbody.stale { opacity: 0.5; }
+
+.gear-name { font: 600 1.05rem var(--serif); text-decoration: none; }
+.gear-name:hover { text-decoration: underline; }
+.activity {
+  display: block; margin-top: 2px;
+  font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .catalog { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .filters { position: static; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rate-sheet tbody th { min-width: 150px; }
+  .filters .field:first-child { grid-column: 1 / -1; }
+  .tagline { display: none; }
+}
+
+/* ---------- landing intro ---------- */
+.hero { margin-bottom: 28px; }
+.hero h1 { margin: 0 0 8px; font-size: 2.4rem; }
+.hero .lead { max-width: 60ch; margin-bottom: 0; }
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 20px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--rule); }
+.how strong { display: block; font: 700 1.1rem var(--serif); }
+.how span { color: var(--muted); font-size: 0.92rem; }
+@media (max-width: 760px) {
+  .hero h1 { font-size: 1.9rem; }
+  .how { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+/* ---------- product detail ---------- */
+.crumb { margin: 0 0 18px; font-size: 0.9rem; }
+.product { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
+.product h1 { margin: 4px 0 12px; font-size: 2.2rem; }
+.product .description { font-family: var(--serif); font-size: 1.15rem; max-width: 52ch; margin: 0 0 28px; }
+
+.facts { margin: 0; border-top: 1px solid var(--rule); }
+.facts dt {
+  padding-top: 12px;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.facts dd { margin: 2px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+
+/* The purchase box: a bordered panel, like a price tag. */
+.options { background: var(--card); border: 1px solid #b9b19f; border-top: 4px solid var(--forest); padding: 18px 20px 20px; }
+.options fieldset { border: 0; margin: 0 0 14px; padding: 0; }
+.options legend {
+  margin-bottom: 6px;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.option {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
+  padding: 10px 10px; border: 1px solid var(--rule); margin-top: -1px; cursor: pointer;
+}
+.option:hover { background: #f1ede3; }
+.option.chosen { border-color: var(--forest); background: #eef1ea; position: relative; }
+.option input { accent-color: var(--forest); margin: 0; }
+.option-text strong { display: block; font-weight: 600; }
+.option-text small { color: var(--muted); font-size: 0.82rem; }
+.option-price { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.rent-to-own { margin: 4px 0 16px; padding: 10px 12px; background: #f4e9df; border-left: 3px solid var(--rust); font-size: 0.92rem; }
+.selected-total {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  margin: 0; padding-top: 12px; border-top: 1px solid var(--ink);
+}
+.selected-total strong { font: 700 1.5rem var(--serif); }
+
+@media (max-width: 760px) {
+  .product { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .product h1 { font-size: 1.8rem; }
+}
+
+/* ---------- buttons ---------- */
+.button {
+  display: inline-block; width: 100%; margin-top: 16px; padding: 11px 16px;
+  background: var(--forest); color: var(--paper); border: 0; border-radius: 2px;
+  font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
+}
+.button:hover { background: #1d2f22; color: var(--paper); }
+.button:disabled { opacity: 0.6; cursor: wait; }
+.added { margin: 10px 0 0; font-size: 0.92rem; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- cart ---------- */
+.notice { padding: 10px 12px; background: #f4e9df; border-left: 3px solid var(--rust); }
+.empty-cart { font-family: var(--serif); font-size: 1.15rem; }
+.cart { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; }
+.cart-table select { width: auto; padding: 4px 6px; }
+.cart-table td { vertical-align: middle; }
+.kind-tag {
+  display: block; width: fit-content; margin-top: 4px; padding: 1px 7px;
+  font-size: 0.78rem; border: 1px solid currentColor; border-radius: 2px;
+}
+.kind-tag.rent { color: var(--forest); }
+.kind-tag.buy { color: var(--rust); }
+
+.summary { background: var(--card); border: 1px solid #b9b19f; border-top: 4px solid var(--forest); padding: 16px 20px 20px; }
+.summary dl { margin: 0; }
+.summary dl div { display: flex; justify-content: space-between; padding: 6px 0; font-variant-numeric: tabular-nums; }
+.summary dd { margin: 0; }
+.summary .grand { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--ink); font-weight: 700; }
+.summary .grand dd { font: 700 1.4rem var(--serif); }
+.fine-print { color: var(--muted); font-size: 0.85rem; }
+.summary p:last-child { margin-bottom: 0; text-align: center; font-size: 0.9rem; }
+
+@media (max-width: 760px) {
+  .cart { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .cart-table .hide-sm { display: none; } /* line total already shows the cost */
+  .cart-table tbody th { min-width: 0; }
+  .cart-table th, .cart-table td { padding-left: 6px; padding-right: 6px; }
+}
+
+/* ---------- checkout ---------- */
+.checkout-form { display: grid; gap: 18px; max-width: 460px; }
+.checkout-form .button { margin-top: 0; }
+.checkout-form p { margin: 0; }
+.summary-items { list-style: none; margin: 0 0 12px; padding: 0 0 6px; border-bottom: 1px solid var(--rule); }
+.summary-items li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.92rem; }
+.summary-items small { display: block; color: var(--muted); }
+
+/* ---------- confirmation ---------- */
+.confirmation { max-width: 720px; }
+.eyebrow { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rust); }
+.confirmation h1 { margin: 2px 0 10px; font-size: 2.6rem; letter-spacing: 0.02em; }
+.lead { font-family: var(--serif); font-size: 1.15rem; margin: 0 0 24px; }
+.due { display: block; margin-top: 4px; color: var(--muted); font-size: 0.85rem; }
+.rate-sheet tfoot th, .rate-sheet tfoot td { padding: 12px 10px; border-top: 1px solid var(--ink); border-bottom: 0; text-align: left; }
+.rate-sheet tfoot .total-cell { text-align: right; font: 700 1.3rem var(--serif); }
+
+/* ---------- admin ---------- */
+.admin-head { display: flex; align-items: baseline; gap: 20px; }
+.admin-head h1 { margin-bottom: 8px; }
+code { font-size: 0.9em; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0 24px; border-top: 2px solid var(--ink); }
+.stats div { padding: 10px 12px 12px 0; border-bottom: 1px solid var(--rule); }
+.stats dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stats dd { margin: 2px 0 0; font: 700 1.6rem var(--serif); font-variant-numeric: tabular-nums; }
+.admin-table small { display: block; color: var(--muted); font-size: 0.82rem; }
+.admin-table.stale { opacity: 0.5; }
+/* Five columns need room: on narrow screens the table scrolls sideways instead of squeezing the Items column. */
+.admin-table { min-width: 760px; }
+.nowrap { white-space: nowrap; }
+.item-list { list-style: none; margin: 0; padding: 0; }
+.item-list li + li { margin-top: 4px; }
+.kind-tag.inline { display: inline-block; margin: 0 0 0 4px; }
+
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

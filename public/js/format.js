@@ -11,6 +11,12 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'sho
 export const dateTime = (value) => dateTimeFmt.format(new Date(value));
 export const dateOnly = (value) => dateFmt.format(new Date(value));
 
+// Pickup slots are in campus time (the server uses the same zone), whatever the browser's time zone is.
+const campusDayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+const campusTimeFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+export const campusDay = (value) => campusDayFmt.format(new Date(value));
+export const campusTime = (value) => campusTimeFmt.format(new Date(value));
+
 // Plain JS has no template escaping (Vue did it for us), so text that goes into innerHTML passes through here.
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);

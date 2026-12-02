@@ -6,7 +6,13 @@ if (!process.env.DATABASE_URL) {
 
 // pg lets a "sslmode=..." in the URL override the ssl option below, so drop it from the URL
 // and set SSL in code instead.
-const url = new URL(process.env.DATABASE_URL);
+let url;
+try {
+  url = new URL(process.env.DATABASE_URL);
+} catch {
+  // Don't let the original error through: it contains the whole URL, including the password.
+  throw new Error('DATABASE_URL is not a valid URL. If the password has special characters, remove them or URL-encode them.');
+}
 url.searchParams.delete('sslmode');
 
 // One pool per server instance, created once at module scope so Vercel reuses it between requests.

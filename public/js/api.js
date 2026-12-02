@@ -11,5 +11,14 @@ export function compact(obj) {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== '' && v != null));
 }
 
-export const getProducts = (filters = {}) => request(`/products?${new URLSearchParams(compact(filters))}`);
+const postJson = (path, body) =>
+  request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+export const getConfig = () => request('/config');
+export const getPickupSlots = () => request('/pickup-slots');
+// Only ids and quantities go up. The server looks up the prices and computes the total itself.
+export const createCheckout = (order) => postJson('/checkout/create', order);
+export const captureCheckout = (paypalOrderId) => postJson('/checkout/capture', { paypalOrderId });
+
+export const getProducts =(filters = {}) => request(`/products?${new URLSearchParams(compact(filters))}`);
 export const getProduct = (slug) => request(`/products/${encodeURIComponent(slug)}`);

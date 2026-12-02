@@ -58,6 +58,10 @@ CREATE TABLE order_items (
   quantity         INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 5)
 );
 
+-- A PayPal order or capture belongs to exactly one of our orders (NULLs are allowed until payment).
+CREATE UNIQUE INDEX orders_paypal_order_id_key   ON orders (paypal_order_id)   WHERE paypal_order_id IS NOT NULL;
+CREATE UNIQUE INDEX orders_paypal_capture_id_key ON orders (paypal_capture_id) WHERE paypal_capture_id IS NOT NULL;
+
 -- Supabase exposes tables through a public REST API. Row level security with no policies
 -- blocks that API completely. Our Express server connects as the database owner, which
 -- bypasses RLS, so it keeps working.

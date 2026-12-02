@@ -1,8 +1,12 @@
 import express from 'express';
 import pool from './db.js';
 import productsRouter from './routes/products.js';
+import checkoutRouter from './routes/checkout.js';
 
 const app = express();
+
+// On Vercel the visitor's address arrives in X-Forwarded-For through one proxy; the rate limiter needs it.
+if (process.env.VERCEL) app.set('trust proxy', 1);
 
 // Logs one line per request. Registered before express.json() so broken JSON gets logged too.
 app.use((req, res, next) => {
@@ -25,6 +29,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/products', productsRouter);
+app.use('/api', checkoutRouter); // /api/config, /api/pickup-slots, /api/checkout/*
 
 // Vercel serves public/ from its CDN (express.static is ignored there), so only serve it locally.
 // Must come before the 404 handler below.

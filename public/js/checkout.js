@@ -1,0 +1,192 @@
+import { getConfig, getPickupSlots, createCheckout, captureCheckout } from './api.js';
+import { getItems, syncPrices, totals, clearCart } from './cart.js';
+import { money, esc, campusDay, campusTime } from './format.js';
+
+const $ = (id) => document.getElementById(id);
+const form = $('checkout-form');
+const errorBox = $('error');
+const payStatus = $('pay-status');
+const button = $('paypal-button');
+
+const SUPPORT_EMAIL = 'gearloop.support@gmail.com';
+// PayPal v6 uses a different script for the sandbox and for real money.
+const SDK_URLS = {
+  sandbox: 'https://www.sandbox.paypal.com/web-sdk/v6/core',
+  live: 'https://www.paypal.com/web-sdk/v6/core',
+};
+
+let paid = false; // after payment the cart is cleared, but the page must not switch to "cart is empty"
+let busy = false; // blocks a second click while a payment is in progress
+let lastServerError = ''; // our API's own message, which is clearer than PayPal's generic one
+
+function showError(message) {
+  errorBox.textContent = message;
+  errorBox.hidden = false;
+}
+
+// ---------- order summary ----------
+
+function renderSummary() {
+  if (paid) return;
+  const items = getItems();
+  $('empty').hidden = items.length > 0;
+  $('checkout').hidden = items.length === 0;
+  $('summary-items').innerHTML = items.map((i) => `
+    <li>
+      <span>${i.quantity} × ${esc(i.productName)}<small>${esc(i.label)}</small></span>
+      <span>${money(i.priceCents * i.quantity)}</span>
+    </li>`).join('');
+  const { rentCents, buyCents, totalCents } = totals();
+  $('rent-total').textContent = money(rentCents);
+  $('buy-total').textContent = money(buyCents);
+  $('grand-total').textContent = money(totalCents);
+}
+
+// ---------- pickup times ----------
+
+// The server decides which times are open (store hours, closed Sundays); this only lists them, grouped by day.
+async function loadPickupTimes() {
+  const select = form.elements.pickupAt;
+  try {
+    const slots = await getPickupSlots();
+    const days = Map.groupBy(slots, campusDay);
+    select.innerHTML = '<option value="" disabled selected>Choose a time</option>' + [...days].map(([day, list]) => `
+      <optgroup label="${esc(day)}">
+        ${list.map((iso) => `<option value="${esc(iso)}">${esc(day)}, ${esc(campusTime(iso))}</option>`).join('')}
+      </optgroup>`).join('');
+  } catch (e) {
+    select.innerHTML = '<option value="" disabled selected>Could not load times</option>';
+    showError(`Couldn't load pickup times: ${e.message}`);
+  }
+}
+
+// ---------- PayPal ----------
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Could not load PayPal'));
+    document.head.appendChild(script);
+  });
+}
+
+// Called by PayPal after it asks for an order. v6 wants { orderId }.
+async function createOrder() {
+  lastServerError = '';
+  const data = new FormData(form);
+  try {
+    const { paypalOrderId } = await createCheckout({
+      name: String(data.get('name')).trim(),
+      email: String(data.get('email')).trim(),
+      pickupAt: data.get('pickupAt'),
+      items: getItems().map((i) => ({ optionId: i.optionId, quantity: i.quantity })),
+    });
+    return { orderId: paypalOrderId };
+  } catch (e) {
+    lastServerError = e.message; // e.g. "Choose an available pickup time", sent by our API
+    throw e;
+  }
+}
+
+function showPaid({ orderNumber }, pickupLabel) {
+  paid = true;
+  clearCart();
+  $('checkout').hidden = true;
+  const done = $('done');
+  done.hidden = false;
+  done.innerHTML = `
+    <p class="eyebrow">Payment received</p>
+    <h2>Order ${esc(orderNumber)} is paid.</h2>
+    <p>Pickup: ${esc(pickupLabel)} (Eastern) at the GearLoop desk, NJIT Campus Center.</p>
+    <p><a href="/index.html">Keep browsing</a></p>`;
+}
+
+async function onApprove({ orderId }) {
+  const pickupLabel = form.elements.pickupAt.selectedOptions[0]?.text ?? '';
+  try {
+    showPaid(await captureCheckout(orderId), pickupLabel); // the server verifies the amount before marking it paid
+  } catch (e) {
+    showError(`We couldn't confirm your payment (${e.message}). If PayPal charged you, email ${SUPPORT_EMAIL} with PayPal order ${orderId}.`);
+    // The server handles a repeated capture safely (it never charges twice), so offer a retry for network hiccups.
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'link-button';
+    retry.textContent = 'Check payment again';
+    retry.addEventListener('click', () => {
+      errorBox.hidden = true;
+      onApprove({ orderId });
+    });
+    errorBox.append(' ', retry);
+  }
+}
+
+async function setUpPayPal() {
+  const config = await getConfig();
+  if (!config.paypalClientId) {
+    payStatus.textContent = 'Payments are not set up yet.';
+    return;
+  }
+  await loadScript(SDK_URLS[config.paypalEnvironment] ?? SDK_URLS.sandbox);
+  if (window.isBrowserSupportedByPayPal && !window.isBrowserSupportedByPayPal()) {
+    payStatus.textContent = 'This browser is not supported by PayPal. Please try a newer one.';
+    return;
+  }
+  // The client ID is public (the secret stays on the server).
+  const sdk = await window.paypal.createInstance({ clientId: config.paypalClientId, components: ['paypal-payments'], pageType: 'checkout' });
+  // The eligibility check only hides the button when PayPal says "not available". If the check itself
+  // fails, show the button anyway: the payment flow reports its own errors, and checkout stays usable.
+  let eligible = true;
+  try {
+    eligible = (await sdk.findEligibleMethods({ currencyCode: 'USD' })).isEligible('paypal');
+  } catch (e) {
+    console.warn('PayPal eligibility check failed, showing the button anyway:', e.message);
+  }
+  if (!eligible) {
+    payStatus.textContent = 'PayPal is not available for this order.';
+    return;
+  }
+
+  const session = sdk.createPayPalOneTimePaymentSession({
+    onApprove,
+    onCancel: () => showError('Payment cancelled. Your cart is unchanged, so you can try again.'),
+    onError: () => showError(lastServerError || 'Something went wrong with PayPal. Please try again.'),
+  });
+
+  payStatus.hidden = true;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    if (busy || paid) return;
+    if (!form.reportValidity()) return; // shows the browser's "please fill in..." bubble
+    errorBox.hidden = true;
+    busy = true;
+    try {
+      // start() must run straight from the click so popup blockers allow the PayPal window.
+      await session.start({ presentationMode: 'auto' }, createOrder());
+    } catch {
+      if (errorBox.hidden) showError(lastServerError || 'Could not start the payment. Please try again.');
+    } finally {
+      busy = false;
+    }
+  });
+}
+
+// ---------- start ----------
+
+// Pressing Enter in a field shouldn't submit the form; paying happens through the PayPal button.
+form.addEventListener('submit', (e) => e.preventDefault());
+window.addEventListener('cart:change', renderSummary);
+
+renderSummary();
+if (getItems().length > 0) {
+  // The saved cart may be old, so refresh prices (the server recomputes the real total anyway).
+  syncPrices().then((message) => {
+    $('notice').textContent = message;
+    $('notice').hidden = !message;
+  });
+  loadPickupTimes();
+  setUpPayPal().catch((e) => {
+    payStatus.textContent = `PayPal could not start (${e.message}). Please reload the page.`;
+  });
+}

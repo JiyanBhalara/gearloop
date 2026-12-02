@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout · GearLoop</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="wrap">
+    <h1>Checkout</h1>
+
+    <p id="notice" class="notice" aria-live="polite" hidden></p>
+
+    <div id="empty" class="empty-cart" hidden>
+      <p>Your cart is empty, so there's nothing to check out.</p>
+      <p><a href="/index.html">Browse gear</a></p>
+    </div>
+
+    <div id="done" class="success" aria-live="polite" hidden></div>
+
+    <div id="checkout" class="cart" hidden>
+      <form id="checkout-form" class="checkout-form">
+        <label class="field">
+          <span>Full name</span>
+          <input type="text" name="name" required maxlength="100" autocomplete="name">
+        </label>
+
+        <label class="field">
+          <span>Email</span>
+          <input type="email" name="email" required autocomplete="email">
+        </label>
+
+        <label class="field">
+          <span>Pickup time (Eastern): GearLoop desk, NJIT Campus Center</span>
+          <select name="pickupAt" required>
+            <option value="" disabled selected>Loading times…</option>
+          </select>
+        </label>
+
+        <p class="fine-print">
+          Class project: payments run in the PayPal <strong>sandbox</strong>, so no real money moves.
+          The demo charges item prices only. It doesn't collect the rental deposit or damage protection.
+        </p>
+
+        <div class="pay-area">
+          <p id="pay-status" class="count" aria-live="polite">Loading PayPal…</p>
+          <paypal-button id="paypal-button" type="pay" class="paypal-gold" hidden></paypal-button>
+        </div>
+
+        <p id="error" class="error" role="alert" hidden></p>
+        <p><a href="/cart.html">← Back to cart</a></p>
+      </form>
+
+      <aside class="summary">
+        <ul id="summary-items" class="summary-items"></ul>
+        <dl>
+          <div><dt>Rentals</dt><dd id="rent-total"></dd></div>
+          <div><dt>Purchases</dt><dd id="buy-total"></dd></div>
+          <div class="grand"><dt>Total</dt><dd id="grand-total"></dd></div>
+        </dl>
+      </aside>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="/js/layout.js"></script>
+  <script type="module" src="/js/checkout.js"></script>
+</body>
+</html>

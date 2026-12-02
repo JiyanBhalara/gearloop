@@ -226,6 +226,10 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .summary-items li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.92rem; }
 .summary-items small { display: block; color: var(--muted); }
 
+.pay-area paypal-button { display: block; }
+.success { max-width: 560px; padding: 16px 20px; background: #eef1ea; border-left: 4px solid var(--forest); }
+.success h2 { margin: 2px 0 8px; font-size: 1.6rem; }
+
 /* ---------- confirmation ---------- */
 .confirmation { max-width: 720px; }
 .eyebrow { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rust); }

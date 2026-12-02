@@ -14,6 +14,8 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 6 | Step 1 | "okay it works next" (landing page listing products, plus the product page). |
 | 7 | Step 2 | "go" (search: filter sidebar with text search, activity, rent/buy, condition and price range). |
 | 8 | Step 3 | "go" (cart: plain-JS `cart.js` with the same localStorage key, cart page, and "Add to cart" on the product page). |
+| 9 | Step 4 | "go" (PayPal sandbox payment: server creates and captures the order, checkout page with the PayPal button, pickup slots from the policy hours). |
+| 10 | Step 4 | "go" (after the security review: apply the fixes, commit, and write the step 4 summary). |
 
 ## 2. Mistakes and failed commands
 
@@ -60,6 +62,34 @@ My first check of the test server (`Invoke-RestMethod` on port 3100) failed with
 - "Remove all" seemed to leave 2 items in the cart. The test had collected all Remove buttons first, but the page redraws after each click, so the other buttons were already detached and clicking them did nothing. Re-testing by always clicking the first current button showed the cart empties correctly ("Your cart is empty").
 - The "other tab" check looked wrong at first (header 4, 3 rows), but those numbers were right once I counted the items. Lesson: work out the expected numbers before reading the result.
 
+### 11. Step 4: the plan named an SDK that PayPal now calls deprecated
+
+PLAN.md said to load the PayPal SDK with `sdk/js?client-id=...&currency=USD&intent=capture` (v5). Before writing code the AI read PayPal's current docs: their v5-to-v6 page labels that script "(deprecated)" and documents v6. The AI switched to v6 (`createInstance`, a `<paypal-button>` element, a session with `onApprove`) and told me why. It also found something that would have been easy to miss from memory: v6 uses a **different script URL for the sandbox** (`www.sandbox.paypal.com/web-sdk/v6/core`), so the server tells the browser whether it is in sandbox or live mode. The server side (Orders v2 create and capture) did not change.
+
+### 12. Step 4: mistakes in my own tests
+
+- A hand-written DST test had a muddled assertion (it said 11:00 AM EDT should not be a slot, but it is). Caught on re-reading before running; replaced with a clear check (9:30 AM EDT is not a slot).
+- The first run of all 23 unit tests passed immediately, which can mean the tests don't test anything. To check, the AI changed Saturday closing time in `pickup.js` on purpose: 2 tests failed, then it restored the file and all 23 passed again.
+- A PowerShell test script crashed because `$a + @{key=...}` fails when both hashtables have the same key, and PowerShell lost the error bodies. Redone with `curl.exe` and JSON files.
+- A one-line `node -e` database check broke on PowerShell quoting. Moved into a small script file instead.
+
+### 13. Step 4: one thing still unverified
+
+With a fake client ID, PayPal's `findEligibleMethods` says "missing clientToken or clientId auth", even though `createInstance` accepted the client ID (with none at all it asks for "either clientToken or clientId"). I can't tell if that is just PayPal rejecting a fake ID. So the code does not depend on it: if the eligibility check fails, the PayPal button is shown anyway. The real payment path (create order, approve in the popup, capture) can only be tested with a real sandbox app, which needs your client ID and secret.
+
+### 14. Step 4: problems found by a security review of my own code
+
+After writing step 4 I had the code reviewed for security before committing. Real findings, all fixed, with tests where it made sense (27 unit tests now pass):
+
+- **Payment check could wrongly reject a real payment.** I only looked for `custom_id` on the capture object, but PayPal may put it on the purchase unit. Now both places are accepted, and either one that is present must match our order id. Not yet confirmed against real PayPal; if a real payment ever shows "Payment does not match this order" (409), this is the first place to look.
+- **Abandoned checkouts left dead rows.** If someone opens PayPal and walks away, a `pending` order with a PayPal id stays. That one is kept on purpose (they may still approve it), but orders that never got a PayPal id are now deleted after 1 hour, on the next checkout.
+- **No limit on checkout calls.** Added the rate limit described below.
+- **Input too loose.** Name and email had to be strings (a JSON array used to slip through to a crash), and `optionId` must be a whole number from 1 to 2147483647 (a huge number made Postgres throw an error instead of our 400).
+- **The database password could end up in a log.** A malformed `DATABASE_URL` made `new URL()` throw an error containing the whole URL. `db.js` now throws a generic message. Tested: with a fake password in a broken URL, the output did not contain it.
+- **A failed ROLLBACK could hide the real error** and return a broken connection to the pool. Now the original error is kept and the connection is discarded.
+- **PayPal retry safety.** The create request id now includes a random part, so a retry after an error can't be answered with an old cached response. Added unique indexes so one PayPal order or capture can belong to only one of our orders. **These are in `db/schema.sql` but not yet applied to the live Supabase database (SQL in the step 4 summary).**
+- **Dropped connection after paying.** The "We couldn't confirm your payment" message now has a "Check payment again" button. The server already handles repeated captures safely.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
@@ -70,4 +100,11 @@ My first check of the test server (`Invoke-RestMethod` on port 3100) failed with
 - The cart never edits its array in place: every change builds a new array (`commit()` saves it and fires `cart:change`). `layout.js` imports `itemCount` from `cart.js` so the header count and the cart share one source of truth. The `storage` event makes a second open tab update too.
 - Anything read back from localStorage is checked (`isValidItem`), because it can be edited in DevTools. Prices shown in the cart are re-read from the API (`syncPrices`), and the server will recompute the total at checkout in step 4, so a tampered price can never be charged.
 - "Continue to checkout" links to `/checkout.html`, which doesn't exist until step 4, so it shows our JSON "Not found" for now.
+- Pickup slots: every 30 minutes, Mon to Fri 10:00 to 5:30 PM and Sat 10:00 to 1:30 PM (last pickup is 30 minutes before closing), none on Sunday, up to 14 days ahead (the 14 days is my demo choice, not in the policy). The server generates the list in New York time (`src/pickup.js`) and accepts only an exact match, so a hand-edited time is rejected with a 400. Vercel runs in UTC, so all calendar math names the time zone explicitly.
+- The order flow is: create a `pending` order and a PayPal order for the server-computed total, then, after approval, capture and check status `COMPLETED`, our order id in `custom_id`, and the exact USD amount before setting `paid`. The `UPDATE ... WHERE status = 'pending'` makes a double capture harmless. If PayPal refuses to create the order, the pending order is deleted again (tested: the database stays empty).
+- PayPal charges item prices only, as planned. The checkout page says so. Suggested sentence for the policy doc's "Class project note": "This class project does not collect the rental deposit or the damage protection fee; only the item prices are charged, through the PayPal sandbox."
+- Order numbers come from a database sequence that never gives numbers back, so test orders use up GL-1001 and up. Before the demo, clear test orders and restart the numbering (SQL in the step 4 summary).
+- Rate limit on `/api/checkout/*`: 20 requests per minute per visitor (`express-rate-limit`). The counter lives in each server instance's memory, so on Vercel it is a best-effort brake, not a hard limit. Tested locally: calls 1 to 20 got through, 21 and 22 got a 429 with a JSON message, and `/api/products` and `/api/config` were not limited.
+- Review items I chose not to do: `helmet`/CSP (a strict policy could block PayPal's SDK and popup, and I can't test that without a real sandbox app), and making `/checkout/capture` stop returning the order token on repeat calls (the retry button needs it).
+- Notes from the review for step 5: `index.js` logs `req.originalUrl`, so a confirmation URL with the public token would end up in logs (redact it). The admin key check must fail closed (401 if `ADMIN_KEY` is unset) and use `crypto.timingSafeEqual`. Escape name and email in the admin page. The by-token endpoint returns 404 for orders that are not `paid`, and gets a rate limit too.
 - `q` in `/api/products` could be an array (`?q=a&q=b`), which crashed the midterm code with a 500. `products.js` now forces it to a string.

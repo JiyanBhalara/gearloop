@@ -30,6 +30,10 @@ app.use('/api/products', productsRouter);
 // Must come before the 404 handler below.
 if (!process.env.VERCEL) app.use(express.static('public'));
 
+// On Vercel with the Express preset, "/" reaches this function instead of public/index.html
+// (other files in public/ are still served by the CDN), so send visitors to the static page.
+app.get('/', (req, res) => res.redirect('/index.html'));
+
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Express 5 sends errors thrown in async routes here automatically.

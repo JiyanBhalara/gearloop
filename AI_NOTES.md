@@ -29,6 +29,18 @@ The smoke-test script stopped the wrong process ID, so the first test server kep
 
 The AI tried `git commit -F - @'...'@` in Windows PowerShell 5.1. PowerShell passed the message as an argument instead of piping it, so git saw the text as file names and errored ("pathspec ... did not match"). Nothing was committed and no harm was done. Fix: write the message to a file in the scratchpad folder and run `git commit -F <that file>`.
 
+### 5. First Vercel deploy: static files worked, `/api/health` gave Vercel's own 404
+
+`/` showed the placeholder page, but `/api/health` returned Vercel's `NOT_FOUND` page, not our JSON. Vercel had deployed `public/` as a static site and never built the Express function. The cause was the Framework Preset (it needed to be **Express**, not "Other"). After setting it to Express and redeploying, `/api/health` returned `{"status":"ok","database":"connected"}` and `/api/products?q=tent` returned 2 products, so the Supabase pooler, SSL setup and row-level security all work.
+
+### 6. After that, `/` returned our JSON 404 instead of the page
+
+With the Express preset, `/` is handled by the Express function, while `/index.html` is still served by the CDN. Fix: a `GET /` route in `src/index.js` that redirects to `/index.html`. It only runs on Vercel, because locally `express.static` answers `/` first. I haven't tried a `vercel.json` rewrite instead, which might keep the URL as `/`.
+
+### 7. A small failed command in my live test
+
+My PowerShell test called `.Substring()` on an empty response and threw an error. It was a bug in the test script, not in the site. I added a length check before trimming output.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).

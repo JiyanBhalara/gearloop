@@ -12,6 +12,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 4 | Step 0 | "go" (start step 0: repo, Express, Supabase schema, Vercel deploy). |
 | 5 | Step 0 | Sent a screenshot of Supabase's "Connect" dialog, then the GitHub repo URL: "commit the code but i will push it myself". Later a screenshot of the live placeholder page, and Vercel's Framework Settings plus the `{"error":"Not found"}` page. |
 | 6 | Step 1 | "okay it works next" (landing page listing products, plus the product page). |
+| 7 | Step 2 | "go" (search: filter sidebar with text search, activity, rent/buy, condition and price range). |
 
 ## 2. Mistakes and failed commands
 
@@ -49,8 +50,15 @@ My PowerShell test called `.Substring()` on an empty response and threw an error
 - The first browser check showed a console error: `/favicon.ico` returned 404. Fix: `public/favicon.svg`, linked from `layout.js` so every page gets it.
 - Vue escaped text automatically. In plain JS the AI added an `esc()` helper in `format.js` for everything put into `innerHTML`, so a product name like `<b>` can't inject markup.
 
+### 9. Step 2: a failed check that was only a slow start
+
+My first check of the test server (`Invoke-RestMethod` on port 3100) failed with "Unable to connect" because the server needed more than the 2-second sleep to start. The browser connected a moment later, and the server log confirmed it was fine. Not a code bug; I confirmed with `Get-NetTCPConnection` and the log before trusting any test result.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
 - Vercel supports Node 26.x, 24.x and 22.x (checked in Vercel's docs on 2026-12-02), so `engines.node` is `26.x`, matching local Node 26.12.1.
+- The search box uses `ILIKE '%term%'`, so a `%` or `_` typed by the user acts as a wildcard (e.g. `q=%` matches everything). It's harmless (SQL injection is still blocked by `$1` parameters) and came from the midterm, so I left it.
+- Filters come back from the URL through `filtersFromUrl()`, which only accepts values the form could produce, so a hand-edited URL like `?activity=zzz&minPrice=abc` is ignored instead of showing a 400 error.
+- Seed data has no "Fair" used items yet, so the Fair filter shows "No gear matches". The option exists because the condition policy has the grade.
 - `q` in `/api/products` could be an array (`?q=a&q=b`), which crashed the midterm code with a 500. `products.js` now forces it to a string.

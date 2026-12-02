@@ -22,26 +22,75 @@
       </ul>
     </section>
 
-    <section aria-labelledby="gear-heading">
-      <h2 id="gear-heading" class="visually-hidden">All gear</h2>
-      <p id="status" class="count" aria-live="polite">Loading…</p>
-      <p id="error" class="error" hidden></p>
+    <div class="catalog">
+      <!-- Field names match the query parameters of GET /api/products and of this page's URL. -->
+      <form class="filters" id="filters" aria-label="Filters">
+        <label class="field">
+          <span>Search</span>
+          <input type="search" name="q" placeholder="tent, stove, GPS…">
+        </label>
 
-      <div class="table-scroll">
-        <table class="rate-sheet">
-          <thead>
-            <tr>
-              <th scope="col">Gear</th>
-              <th scope="col" class="num">Rent 3 days</th>
-              <th scope="col" class="num">Rent 7 days</th>
-              <th scope="col" class="num">Buy new</th>
-              <th scope="col" class="num">Buy used</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-    </section>
+        <fieldset>
+          <legend>Activity</legend>
+          <label><input type="radio" name="activity" value="" checked> All</label>
+          <label><input type="radio" name="activity" value="camping"> Camping</label>
+          <label><input type="radio" name="activity" value="hiking"> Hiking</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Rent or buy</legend>
+          <label><input type="radio" name="mode" value="" checked> Either</label>
+          <label><input type="radio" name="mode" value="rent"> Rent</label>
+          <label><input type="radio" name="mode" value="buy"> Buy</label>
+        </fieldset>
+
+        <label class="field">
+          <span>Condition (buying)</span>
+          <select name="condition">
+            <option value="">Any</option>
+            <option value="new">New</option>
+            <option value="like_new">Used: like new</option>
+            <option value="good">Used: good</option>
+            <option value="fair">Used: fair</option>
+          </select>
+        </label>
+
+        <fieldset class="price-range">
+          <legend>Price, $</legend>
+          <input type="number" name="minPrice" min="0" placeholder="min" aria-label="Minimum price">
+          <span>to</span>
+          <input type="number" name="maxPrice" min="0" placeholder="max" aria-label="Maximum price">
+        </fieldset>
+
+        <button type="button" class="link-button js-clear">Clear filters</button>
+      </form>
+
+      <section aria-labelledby="gear-heading">
+        <h2 id="gear-heading" class="visually-hidden">All gear</h2>
+        <p id="status" class="count" aria-live="polite">Loading…</p>
+        <p id="error" class="error" hidden></p>
+
+        <div class="table-scroll">
+          <table class="rate-sheet">
+            <thead>
+              <tr>
+                <th scope="col">Gear</th>
+                <th scope="col" class="num">Rent 3 days</th>
+                <th scope="col" class="num">Rent 7 days</th>
+                <th scope="col" class="num">Buy new</th>
+                <th scope="col" class="num">Buy used</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+
+        <p id="empty" class="empty" hidden>
+          No gear matches these filters.
+          <button type="button" class="link-button js-clear">Clear filters</button>
+        </p>
+      </section>
+    </div>
   </main>
 
   <footer id="site-footer"></footer>

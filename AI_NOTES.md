@@ -21,6 +21,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 13 | Step 6 | After a gap analysis against the capstone rubric: "I would go with your recommendations... start implementing those, and also change our policies on the website accordingly." (rent-to-own credit at checkout, QR pickup pass, $5 damage protection, policies rewritten to match.) |
 | 14 | After step 6 | "Sunday returns... yes please" and "add to cart from the listing page... redirect to the product page because there are multiple options." |
 | 15 | Step 7 | "log in and log out is really important... I also want to add one more option, My Orders" (customer accounts with Supabase Auth, a My orders page, policies updated). |
+| 16 | Final review | "Do a final review of the codebase and I hope everything is ready and works properly." |
 
 ## 2. Mistakes and failed commands
 
@@ -167,6 +168,18 @@ My first run against the real Supabase said sign-up "needs email confirmation" (
 ### 25. Step 7: code review of steps 6 and 7
 
 No high problems. Fixed: a refresh that Supabase refused with something other than 400, 401 or 403 (for example 429) no longer ends the login; the database pool is 3 connections with a 10 second wait, because a payment capture holds one connection while waiting for PayPal and used to block every other request when the pool had only 1; the checkout page now warns and blocks Pay when a rental credit would make the total $0 (the server already refused it); the capture logic moved from the route into `captureAndMarkPaid` in `src/orders.js` and is tested with a fake pool (already paid, unknown order, failed verification, row missing, dead connection); the two competing redirects on My orders are now one. Left as they are: attaching a second credit to a purchase line replaces the first (one credit per line per checkout), duplicated pricing rules between the browser and `src/pricing.js` (the server decides the real amount), and `setUpPayPal` being longer than 50 lines (old code, tested by hand). Tests are now 81.
+
+### 26. Final review (before recording)
+
+What I ran, and what I did not:
+
+- **Code:** 81 unit tests pass; every `.js` file passes `node --check`; no secrets in tracked files (`.env` is not tracked); no stray `console.log` (only the request log and the start-up line); no file over 800 lines.
+- **Pages:** all 10 pages, 16 linked assets and every `/x.html` link built inside the scripts return 200, every script import resolves, and every element id a page's script looks up exists in that page.
+- **API (local and abusive input):** 34 checks. The only "failure" was my own wrong expectation: `?activity=zzz` returns a clean 400 ("Invalid activity"), which is the intended behaviour (the page never sends it).
+- **Browser:** search, filters, Add to cart, product page, cart quantity, checkout summary with damage protection, the PayPal button, policies anchors. The only console noise was PayPal's own telemetry request, a search request cancelled by the next keystroke, and the deliberate "order not found" for a bad link.
+- **Live site (https://gearloop-commerce.vercel.app):** pages return 200, `/api/config` has the Supabase URL and key, real login and logout work, a logged-in `create` gave $35 + $5 protection = $40, and buying with the credit from GL-1007 gave $229 - $35 = $194.00 (a retry replaces the earlier unpaid order). The test orders made by these checks were deleted.
+- **Not tested by me:** clicking "Approve" in PayPal for the credit purchase (needs the sandbox buyer login), a screen reader, and keyboard-only use. Not built, on purpose: password reset, order emails, cancel/refund buttons, a deposit, cleaning/late fee charging, sales tax.
+- **Leftovers to clear before recording:** old test orders in the database (`TRUNCATE orders, order_items RESTART IDENTITY CASCADE;`) and the test users in Supabase Auth (`gearloop.test.*`, `gearloop.probe.*`).
 
 ## 3. Ideas / decisions
 

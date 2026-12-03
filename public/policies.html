@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Policies · GearLoop</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="wrap policies">
+    <h1>GearLoop policies</h1>
+
+    <div class="notice" role="note">
+      <p><strong>About this demo.</strong> GearLoop is an IT310 class project. These policies describe the store we designed;
+      the demo site is simpler. In the demo:</p>
+      <ul>
+        <li>There are no accounts, passwords or logins. You check out as a guest with a name and an email.</li>
+        <li>No emails or QR codes are sent. The order page you land on after paying is your confirmation.</li>
+        <li>Only item prices are charged, through the PayPal sandbox, so no real money moves. The rental deposit, damage
+          protection, cleaning and late fees, and sales tax are not charged, and rent-to-own credit is not applied automatically at checkout.</li>
+        <li>We don't collect phone numbers or ID.</li>
+      </ul>
+    </div>
+
+    <nav aria-label="Policies">
+      <ul class="toc">
+        <li><a href="#terms">Terms of service</a></li>
+        <li><a href="#privacy">Privacy policy</a></li>
+        <li><a href="#rental">Rental agreement and damage policy</a></li>
+        <li><a href="#returns">Return, refund and cancellation policy</a></li>
+        <li><a href="#payment">Payment policy</a></li>
+        <li><a href="#pickup">Pickup and shipping policy</a></li>
+        <li><a href="#used-gear">Certified used gear policy</a></li>
+        <li><a href="#cookies">Cookie policy</a></li>
+        <li><a href="#accessibility">Accessibility statement</a></li>
+        <li><a href="#quick-reference">Quick reference</a></li>
+      </ul>
+    </nav>
+
+    <!-- ===== Terms of service ===== -->
+    <section id="terms">
+      <h2>Terms of service</h2>
+      <p>By using the GearLoop website or placing an order, you agree to these terms. If you don't agree, please don't use the site.</p>
+
+      <h3>Who can use GearLoop</h3>
+      <p>Rental and purchase is only allowed to people 18 years of age or older. You will also have to have an email address and PayPal account or a card that PayPal will accept.</p>
+
+      <h3>Your account</h3>
+      <p>Don't reveal your password. You are the one who ordered, so if you believe someone else ordered please email
+        <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> immediately. We use hashing for storing passwords, and we don't see them either!</p>
+
+      <h3>Orders</h3>
+      <p>An email will be sent to you containing an order number when your order is placed. If the gear is not available or the order price is incorrect or the order appears to be a scam, we may cancel an order. In case of cancellation, your money will be refunded in full.</p>
+
+      <h3>Prices</h3>
+      <p>All prices are in USD. A rental charge will be based on the selected time frame (3 days or 7 days). Prices can be changed as necessary but always at the checkout price.</p>
+
+      <h3>Using the gear safely</h3>
+      <p>There are real risks involved in camping and hiking. Use the gear as per the instructions of the manufacturer. We are not liable for any injuries resulting from the use of it in a wrong manner.</p>
+
+      <h3>What's not allowed</h3>
+      <p>Don't try to get into other people's accounts or our database, run bots that copy the site, post fake reviews or pay with someone else's details. Any account that does will be closed.</p>
+
+      <h3>Our content</h3>
+      <p>The GearLoop name, logo, photos and text are ours. If you wish to copy any of it please ask first.</p>
+
+      <h3>Limit of liability</h3>
+      <p>In the event of an order failing, the worst thing we can do is return the amount paid for that order.</p>
+
+      <h3>Changes to these terms</h3>
+      <p>We will update these terms if they change and post the new term with the date it will be effective. The new version will be used if you continue to use the site thereafter.</p>
+
+      <h3>Governing law</h3>
+      <p>New Jersey law applies to these terms.</p>
+
+      <h3>Contact</h3>
+      <p>Please contact <a href="mailto:gearloop.support@gmail.com">GearLoop.support@gmail.com</a> or visit the NJIT Campus Center GearLoop pickup area in Newark, NJ.</p>
+    </section>
+
+    <!-- ===== Privacy policy ===== -->
+    <section id="privacy">
+      <h2>Privacy policy</h2>
+      <p>We only collect what we need to run your rentals and orders, and we never sell your data.</p>
+
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead>
+            <tr><th scope="col">What we collect</th><th scope="col">Why we need it</th><th scope="col">Where it's stored</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Name, email, phone number</th><td>You can access your account, order emails, and pickup reminders.</td><td>Our Supabase database</td></tr>
+            <tr><th scope="row">Password</th><td>Logging in</td><td>Weirdly enough, our database is hashed, which we can't read.</td></tr>
+            <tr><th scope="row">Orders and rental dates</th><td>Knowing the status of your gear and when it's expected to be returned</td><td>Our database</td></tr>
+            <tr><th scope="row">Payment details</th><td>Paying for an order</td><td>PayPal only. We don't ever look at or keep card numbers</td></tr>
+            <tr><th scope="row">ID shown at pickup</th><td>Checking it's really you</td><td>We look at it. We don't copy or keep it</td></tr>
+            <tr><th scope="row">Cart contents</th><td>Remembering your cart</td><td>Local storage in your browser</td></tr>
+            <tr><th scope="row">Basic site logs (IP address, browser)</th><td>Maintaining the site and its security.</td><td>Vercel is our hosting provider.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Who we share data with</h3>
+      <p>We use PayPal for payment, Vercel to host our site and Supabase to host our database and logins! They receive only data that they need. Data will be shared with police or court pursuant to legal requirements only.</p>
+
+      <h3>How long we keep it</h3>
+      <p>Your account and ordering history is maintained for the duration of your account. Just request removal of your account and we'll do it within 30 days. If we had to keep some order records longer than they're supposed to be, then it'd be because of tax law.</p>
+
+      <h3>Your choices</h3>
+      <p>Email <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> to see, fix or delete your data. There is an unsubscribe link in the bottom of each marketing e-mail. Order and pickup emails will still be sent while you're out donning and doffing the gear.</p>
+
+      <h3>Security</h3>
+      <p>The entire site is secured with HTTPS. Our database queries are protected against SQL injection through the use of prepared statements and passwords are hashed.</p>
+
+      <h3>Children</h3>
+      <p>GearLoop is for people over the age of 18. We do not knowingly collect data of anyone younger.</p>
+
+      <h3>Changes</h3>
+      <p>When this policy is revised a new version will be posted here. If it is a really big change, we will also email anyone who has an account.</p>
+    </section>
+
+    <!-- ===== Rental agreement and damage policy ===== -->
+    <section id="rental">
+      <h2>Rental agreement and damage policy</h2>
+      <p>Gear can be rented for 3 or 7 days. The rental will begin at the time you take the gear and end at our closing time on the day the gear is due.</p>
+
+      <h3>Before you leave</h3>
+      <p>Check the equipment at pick-up with our staff. If it is missing or faulty, please inform us immediately and we will replace or make a note on your order. After you leave, we take the position that all is well.</p>
+
+      <h3>Deposit</h3>
+      <p>A $50 deposit is taken and is refundable on all rentals, via PayPal. It's returned to you within 2 business days of returning the gear in the condition you received it.</p>
+
+      <h3>Late returns</h3>
+      <p>If more time is needed, extend rental on site prior to the due date. Daily fee will be the same as usual. Late gear is $10 per day, after 7 days we consider it lost.</p>
+
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead><tr><th scope="col">What happens</th><th scope="col">What you pay</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Normal wear (dirt, scuffs, small marks)</th><td>Nothing</td></tr>
+            <tr><th scope="row">Needs a deep clean (mud inside a tent, food spills)</th><td>$15 cleaning fee</td></tr>
+            <tr><th scope="row">Damage we can repair</th><td>The repair cost, up to the deposit</td></tr>
+            <tr><th scope="row">Damage we can't repair, or lost gear</th><td>The certified used price of the item, minus your deposit</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Damage protection</h3>
+      <p>Damage protection is available on checkout, for an extra $5 per hire. It covers accidents. Does not provide coverage against loss, theft or damage caused by using the gear in a manner contrary to its use advised by the maker.</p>
+
+      <h3>Changing or lending gear</h3>
+      <p>Avoid cutting, painting or modifying GearLoop gear or lending or renting it to others.</p>
+    </section>
+
+    <!-- ===== Return, refund and cancellation policy ===== -->
+    <section id="returns">
+      <h2>Return, refund and cancellation policy</h2>
+      <p>You can cancel a rental for free up to 48 hours before pickup, and you can return most purchases within 30 days.</p>
+
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead><tr><th scope="col">Situation</th><th scope="col">Refund</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Rental cancelled 48+ hours before pickup</th><td>Full refund</td></tr>
+            <tr><th scope="row">Rental cancelled less than 48 hours before pickup</th><td>50% refund</td></tr>
+            <tr><th scope="row">No-show at pickup</th><td>No refund. The deposit is released</td></tr>
+            <tr><th scope="row">Gear was broken or missing at pickup</th><td>Full refund, or a swap if we have one</td></tr>
+            <tr><th scope="row">New item returned unused within 30 days, in its packaging</th><td>Full refund</td></tr>
+            <tr><th scope="row">Certified used item returned within 14 days</th><td>Full refund</td></tr>
+            <tr><th scope="row">Item bought with rent-to-own credit</th><td>Refund of what you paid at checkout. Rental fees aren't refunded</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Starting a return</h3>
+      <p>Please contact <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> with the order number and then go to the campus pick-up desk. It is checked on the same day.</p>
+
+      <h3>How refunds are paid</h3>
+      <p>The refunds return to the account from which you paid with PayPal. They typically arrive within 5-10 working days.</p>
+
+      <h3>What we can't take back</h3>
+      <p>Once used stove fuel, opened water filters, or anything that has been damaged after you have received it cannot be returned.</p>
+    </section>
+
+    <!-- ===== Payment policy ===== -->
+    <section id="payment">
+      <h2>Payment policy</h2>
+      <p>All payments are made via PayPal. Payment is by PayPal account or card via PayPal checkout and we never see or store your card number.</p>
+
+      <h3>When you're charged</h3>
+      <p>We charge rentals and purchases in full at checkout. The rental deposit is held at the same time and released after the gear comes back.</p>
+
+      <h3>Rent-to-own credit</h3>
+      <p>Customers can purchase anything they rented if they enjoy it within 14 days of return. If you rent it, whatever you rent it for is deducted from the amount. The damage protection fee and the deposit do not apply towards this.</p>
+      <p>Suppose that you hire a tent for 3 days for $25 and then you decide to keep it. It is $120 certified used price, you pay $95.</p>
+
+      <h3>Taxes</h3>
+      <p>In NJ, the sales tax is imposed at the point of sale, if applicable.</p>
+
+      <h3>Class project note</h3>
+      <p>We have the demo site configured as a PayPal sandbox. There is no real money exchanged and none of the test orders are real purchases.
+        This class project does not collect the rental deposit or the damage protection fee; only the item prices are charged, through the PayPal sandbox.</p>
+    </section>
+
+    <!-- ===== Pickup and shipping policy ===== -->
+    <section id="pickup">
+      <h2>Pickup and shipping policy</h2>
+      <p>Orders will be picked up and returned at our campus pick-up point, the GearLoop desk located in the NJIT Campus Center (in Newark, NJ) for now. We currently don't ship yet.</p>
+
+      <h3>Picking up</h3>
+      <p>When you're at the checkout, select a time to pick up. Please arrive with a photo ID that is the same name as your order, and the QR code provided in the confirmation email. If someone else is coming to get you, make their name first in the order.</p>
+
+      <h3>Hours</h3>
+      <p>Monday to Friday from 10 am until 6 pm. Saturday, 10 am to 2 pm. We stop pickups and returns 30 minutes before closing.</p>
+
+      <h3>Missed pickups</h3>
+      <p>Holds your gear for 24 hours following pickup time. Any order made after that will be considered a no show (refer to the return, refund and cancellation policy).</p>
+
+      <h3>Returns</h3>
+      <p>Return the equipment on or before the return deadline of the due date to the same desk. We will check it with you and send you an email with a receipt.</p>
+
+      <h3>Shipping</h3>
+      <p>When shipping commences this section will include the shipping carriers, costs and delivery times.</p>
+    </section>
+
+    <!-- ===== Certified used gear policy ===== -->
+    <section id="used-gear">
+      <h2>Certified used gear policy</h2>
+      <p>All used products sold have been thoroughly cleaned, inspected by our personnel and graded. Grade is indicated for each listing and pictures of any marks.</p>
+
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead><tr><th scope="col">Grade</th><th scope="col">What it means</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Like new</th><td>Rented a few times. No visible wear, works like new</td></tr>
+            <tr><th scope="row">Good</th><td>Some scuffs or faded color. Works fully</td></tr>
+            <tr><th scope="row">Fair</th><td>Clear signs of use or a small repair. Works fully, priced lowest</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>How we check it</h3>
+      <p>Each item is washed or air dried, zippers, poles, seams and active parts are tested for results and missing small parts are replaced. If a safety inspection fails a product, such as a broken harness strap, it isn't sold.</p>
+
+      <h3>Warranty</h3>
+      <p>Certified uses: 90-day GearLoop warranty. In the event that within that time period, something doesn't work "as is" with normal use, we will fix it, replace it or refund you.</p>
+    </section>
+
+    <!-- ===== Cookie policy ===== -->
+    <section id="cookies">
+      <h2>Cookie policy</h2>
+      <p>We have only used cookies and browser storage to make this site function. We don't use any advertising cookies.</p>
+
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead>
+            <tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">What it does</th><th scope="col">How long it lasts</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Login session</th><td>Cookie</td><td>Keeps you logged in</td><td>Until you log out, or 7 days</td></tr>
+            <tr><th scope="row">Cart</th><td>Local storage</td><td>Remembers what's in your cart</td><td>Until you check out or clear it</td></tr>
+            <tr><th scope="row">PayPal</th><td>Cookies set by PayPal</td><td>Runs the PayPal checkout window</td>
+              <td>Set by PayPal (<a href="https://www.paypal.com/us/legalhub/paypal/privacy-full">PayPal's privacy statement</a>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>You can clear cookies and local storage in your browser settings at any time. If you block them, you can still browse, but you won't be able to log in or keep items in your cart.</p>
+    </section>
+
+    <!-- ===== Accessibility statement ===== -->
+    <section id="accessibility">
+      <h2>Accessibility statement</h2>
+      <p>We want everyone to be able to rent and buy on GearLoop, so we build the site to meet
+        <a href="https://www.w3.org/TR/WCAG21/">WCAG 2.1</a> level AA.</p>
+      <ul>
+        <li>All product images include alt text that describes the product.</li>
+        <li>Using a keyboard, including the cart and checkout, throughout the entire site.</li>
+        <li>Text and buttons have WCAG color contrast.</li>
+        <li>Labels are provided for forms that screen readers can read.</li>
+      </ul>
+      <p>If part of the site doesn't work for you, email <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a>. We will do everything to complete your order and make it work.</p>
+      <p>Our staff are able to bring equipment to the vehicle at pickup, or check it out if needed at the time.</p>
+    </section>
+
+    <!-- ===== Quick reference ===== -->
+    <section id="quick-reference">
+      <h2>Quick reference</h2>
+      <p>Every number used in the policies above, in one place.</p>
+      <div class="table-scroll">
+        <table class="rate-sheet">
+          <thead><tr><th scope="col">Item</th><th scope="col">What we chose</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Support email</th><td><a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a></td></tr>
+            <tr><th scope="row">Pickup point</th><td>GearLoop desk, NJIT Campus Center</td></tr>
+            <tr><th scope="row">Pickup hours</th><td>Mon to Fri 10 am to 6 pm, Sat 10 am to 2 pm</td></tr>
+            <tr><th scope="row">Rental deposit</th><td>$50, released within 2 business days</td></tr>
+            <tr><th scope="row">Late fee</th><td>$10 per day, gear counts as lost after 7 days</td></tr>
+            <tr><th scope="row">Cleaning fee</th><td>$15</td></tr>
+            <tr><th scope="row">Damage protection</th><td>$5 per rental</td></tr>
+            <tr><th scope="row">Free cancellation</th><td>Up to 48 hours before pickup, 50% after that</td></tr>
+            <tr><th scope="row">Return window</th><td>30 days new, 14 days certified used</td></tr>
+            <tr><th scope="row">Rent-to-own window</th><td>14 days after the gear comes back</td></tr>
+            <tr><th scope="row">Used gear warranty</th><td>90 days</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="/js/layout.js"></script>
+</body>
+</html>

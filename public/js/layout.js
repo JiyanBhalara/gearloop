@@ -23,6 +23,7 @@ document.getElementById('site-header').innerHTML = `
 document.getElementById('site-footer').className = 'site-footer wrap';
 document.getElementById('site-footer').innerHTML = `
   Pickup &amp; returns: GearLoop desk, NJIT Campus Center ·
+  <a href="/policies.html">Policies</a> ·
   Support: <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> ·
   IT310 class project: payments use the PayPal sandbox, so no real money moves`;
 

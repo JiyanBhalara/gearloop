@@ -1,0 +1,125 @@
+# GearLoop
+
+**Try it, then buy it.** GearLoop is an outdoor-gear store for camping and hiking. Gear can be rented for 3 or 7 days, bought new, or bought certified used, and the rental fee counts toward buying. Built for IT310 (E-Commerce Technology) at NJIT. Payments run in the **PayPal sandbox**, so no real money moves.
+
+Live site: https://gearloop-commerce.vercel.app
+
+## What it does
+
+| Graded feature | Where to see it |
+|---|---|
+| Landing page listing products | `/index.html`: 12 products, with filters for activity, kind (rent or buy), condition and price |
+| Search | The search box on the landing page (matches name and description; filters are kept in the URL) |
+| Cart | `/cart.html`: kept in the browser's localStorage, prices re-checked against the API |
+| PayPal sandbox payment | `/checkout.html`: name, email, pickup time, then the PayPal button |
+| Database | Supabase (Postgres): `products`, `product_options`, `orders`, `order_items`. Staff view at `/admin.html` |
+
+Other pages: `/product.html?slug=...` (options and the rent-to-own note), `/order.html?t=...` (private order confirmation) and `/policies.html` (the team's nine policies).
+
+## Stack
+
+- Plain HTML, CSS and JavaScript (ES modules, no build step) in `public/`
+- Node.js and Express 5 in `src/`
+- Supabase (Postgres) through the `pg` package, using the transaction pooler
+- PayPal JS SDK v6 in the browser and the Orders v2 API on the server (sandbox)
+- Deployed on Vercel (Express preset; `public/` is served by Vercel's CDN)
+
+## Run it locally
+
+You need Node 26 (see `engines` in `package.json`), a Supabase project and a PayPal developer account.
+
+```powershell
+git clone https://github.com/JiyanBhalara/gearloop.git
+cd gearloop
+npm install
+copy .env.example .env     # then fill in .env (see below)
+npm run dev                # http://localhost:3000
+npm test                   # unit tests
+```
+
+### 1. Database (Supabase)
+
+1. Create a project at supabase.com (we used the US East region).
+2. Open **SQL Editor**, paste all of `db/schema.sql` and run it. Then paste `db/seed.sql` and run it (12 products, 40 options).
+3. Open **Connect** and copy the **Transaction pooler** connection string (port 6543). Put it in `.env` as `DATABASE_URL`. If the password has special characters, URL-encode them.
+
+The schema turns on row level security for all four tables with no policies. That blocks Supabase's public REST API; the Express server connects as the database owner, so it still works. Free projects pause after about a week of inactivity, so open the dashboard before a demo.
+
+### 2. PayPal sandbox
+
+1. At developer.paypal.com (Sandbox mode), open **Apps & Credentials** and create a **Merchant** app. Copy the **Client ID** and **Secret**.
+2. Under **Testing tools, Sandbox accounts**, use a **Personal** account as the buyer. Its email and password are what you type into the PayPal popup. (Don't use the Business account; a seller can't pay themselves.)
+
+### 3. Environment variables
+
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` | Supabase transaction pooler connection string |
+| `PAYPAL_CLIENT_ID` | Sandbox app client ID (public; sent to the browser) |
+| `PAYPAL_CLIENT_SECRET` | Sandbox app secret (server only; never sent to the browser) |
+| `PAYPAL_API_BASE` | `https://api-m.sandbox.paypal.com` for the sandbox |
+| `ADMIN_KEY` | Staff key for `/admin.html`: at least 16 random characters. With no key, the admin API refuses everyone |
+| `PORT` | Local port, default 3000 (ignored on Vercel) |
+
+`.env` is git-ignored. Only `.env.example` is committed. Generate an admin key with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'))"
+```
+
+## Deploy on Vercel
+
+1. Import the GitHub repository as a new Vercel project.
+2. Set **Framework Preset** to **Express**. (Without it, `/api/*` returns Vercel's own 404.)
+3. Add the five environment variables above under **Settings, Environment Variables**.
+4. Deploy. After changing an environment variable later, redeploy (a new push also does it); running deployments don't pick up changes.
+
+Check `https://<your-site>/api/health`: it should say `{"status":"ok","database":"connected"}`.
+
+## How a payment works
+
+1. The browser sends only item ids and quantities, plus name, email and pickup time. It never sends prices.
+2. `POST /api/checkout/create`: the server checks the pickup slot, looks up the real prices in the database, saves a `pending` order, and creates a PayPal order for the server-computed total.
+3. The buyer approves in the PayPal popup.
+4. `POST /api/checkout/capture`: the server captures the payment, then checks the PayPal order is `COMPLETED`, belongs to our order, and is in USD for the exact total. Only then is the order marked `paid`. Repeating the call is harmless.
+5. The buyer lands on `/order.html?t=<private token>`.
+
+Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30, Sat 10:00 to 13:30, closed Sunday, 14 days ahead, Eastern time) and are generated and validated on the server.
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Server and database check |
+| `GET /api/products`, `GET /api/products/:slug` | Catalog, search and filters |
+| `GET /api/config` | Public PayPal settings (client ID and environment) |
+| `GET /api/pickup-slots` | Pickup times the server will accept |
+| `POST /api/checkout/create`, `POST /api/checkout/capture` | Payment flow above (rate limited) |
+| `GET /api/orders/by-token/:token` | A paid order, by its private UUID token (404 otherwise) |
+| `GET /api/admin/orders` | All orders; needs the `x-admin-key` header |
+
+## Security notes
+
+- All database queries are parameterized.
+- Prices are always read from the database; the amount PayPal charges is checked again after capture.
+- Order confirmations use a random UUID, not the guessable order number. Tokens are kept out of the server log, and the confirmation page is not cached and sends no referrer.
+- The admin key is compared in constant time, fails closed when unset or too short, and is rate limited.
+- The checkout, order and admin endpoints are rate limited. The counters live in each server instance's memory, so on Vercel this is a best-effort brake rather than a hard limit.
+- Secrets live only in `.env` and Vercel's environment variables.
+
+## Project layout
+
+```
+public/        pages (index, product, cart, checkout, order, admin, policies), js/, css/
+src/           index.js (Express app), db.js, orders.js, paypal.js, pickup.js, auth.js, routes/
+db/            schema.sql, seed.sql
+test/          node:test unit tests (pickup times, order validation, PayPal checks, auth)
+AI_NOTES.md    prompts used, every mistake and how it was fixed, design decisions
+```
+
+## Known limitations (class project)
+
+- Guest checkout only: no accounts, passwords or logins. No emails are sent.
+- Only item prices are charged. The rental deposit, damage protection, cleaning and late fees, and sales tax described in the policies are not charged, and rent-to-own credit is not applied automatically at checkout.
+- A rental's "return by" date is the pickup date plus the rental days, which can fall on a Sunday when the desk is closed.
+- Orders can't be cancelled or refunded from the site.

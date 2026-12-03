@@ -4,6 +4,8 @@
 
 Live site: https://gearloop-commerce.vercel.app
 
+**Teammates:** `TESTING.md` explains in simple steps how to test every feature.
+
 ## What it does
 
 | Graded feature | Where to see it |
@@ -14,15 +16,15 @@ Live site: https://gearloop-commerce.vercel.app
 | PayPal sandbox payment | `/checkout.html`: name, email, pickup time, optional $5-per-rented-item damage protection, then the PayPal button |
 | Accounts | `/signup.html`, `/login.html`, Log out in the header. `/my-orders.html` lists the logged-in customer's paid orders with all their details. Guest checkout still works |
 | Rent-to-own | After staff mark a rental returned, its order page offers "buy it" with the rental fee taken off (14 days, one use) |
-| Database | Supabase (Postgres): `products`, `product_options`, `orders`, `order_items`. Staff view at `/admin.html` |
+| Database | Supabase (Postgres): `products`, `product_options`, `orders` (with `user_id` for logged-in customers), `order_items`. Staff view at `/admin.html` |
 
-Other pages: `/product.html?slug=...` (options and the rent-to-own note), `/order.html?t=...` (private order confirmation with a QR pickup pass) and `/policies.html` (the team's nine policies).
+Other pages: `/product.html?slug=...` (options and the rent-to-own note), `/order.html?t=...` (private order confirmation with a QR pickup pass) and `/policies.html` (the team's nine policies and a quick-reference table).
 
 ## Stack
 
 - Plain HTML, CSS and JavaScript (ES modules, no build step) in `public/`
 - Node.js and Express 5 in `src/`
-- Supabase (Postgres) through the `pg` package, using the transaction pooler
+- Supabase (Postgres) through the `pg` package, using the transaction pooler, and Supabase Auth for customer logins
 - PayPal JS SDK v6 in the browser and the Orders v2 API on the server (sandbox)
 - Deployed on Vercel (Express preset; `public/` is served by Vercel's CDN)
 
@@ -36,7 +38,7 @@ cd gearloop
 npm install
 copy .env.example .env     # then fill in .env (see below)
 npm run dev                # http://localhost:3000
-npm test                   # unit tests
+npm test                   # unit tests (81 should pass)
 ```
 
 ### 1. Database (Supabase)
@@ -77,7 +79,7 @@ node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'
 
 1. Import the GitHub repository as a new Vercel project.
 2. Set **Framework Preset** to **Express**. (Without it, `/api/*` returns Vercel's own 404.)
-3. Add the five environment variables above under **Settings, Environment Variables**.
+3. Add the seven environment variables above (everything except `PORT`) under **Settings, Environment Variables**.
 4. Deploy. After changing an environment variable later, redeploy (a new push also does it); running deployments don't pick up changes.
 
 Check `https://<your-site>/api/health`: it should say `{"status":"ok","database":"connected"}`.
@@ -122,9 +124,10 @@ Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30
 
 ```
 public/        pages (index, product, cart, checkout, order, login, signup, my-orders, admin, policies), js/, css/
-src/           index.js (Express app), db.js, orders.js, pricing.js, qr.js, paypal.js, pickup.js, auth.js, routes/
+src/           index.js (Express app), db.js, orders.js, pricing.js, qr.js, paypal.js, pickup.js, auth.js, users.js, routes/
 db/            schema.sql, seed.sql, migrate-step6.sql and migrate-step7.sql (add the newer columns to an existing database)
-test/          node:test unit tests (pickup times, order validation, PayPal checks, auth)
+test/          node:test unit tests (pickup times, order validation, pricing and rent-to-own credit, capture, PayPal checks, admin key, login token checks, QR, due dates)
+TESTING.md     how to test each feature, for teammates
 AI_NOTES.md    prompts used, every mistake and how it was fixed, design decisions
 ```
 

@@ -4,6 +4,7 @@ import productsRouter from './routes/products.js';
 import checkoutRouter from './routes/checkout.js';
 import ordersRouter from './routes/orders.js';
 import adminRouter from './routes/admin.js';
+import meRouter from './routes/me.js';
 import { redactTokens } from './auth.js';
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/products', productsRouter);
 app.use('/api', checkoutRouter); // /api/config, /api/pickup-slots, /api/checkout/*
 app.use('/api/orders', ordersRouter); // /api/orders/by-token/:token
 app.use('/api/admin', adminRouter); // /api/admin/orders (needs x-admin-key)
+app.use('/api/me', meRouter); // /api/me/orders (needs a login token)
 
 // Vercel serves public/ from its CDN (express.static is ignored there), so only serve it locally.
 // Must come before the 404 handler below.

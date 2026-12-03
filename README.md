@@ -12,6 +12,7 @@ Live site: https://gearloop-commerce.vercel.app
 | Search | The search box on the landing page (matches name and description; filters are kept in the URL) |
 | Cart | `/cart.html`: kept in the browser's localStorage, prices re-checked against the API |
 | PayPal sandbox payment | `/checkout.html`: name, email, pickup time, optional $5-per-rented-item damage protection, then the PayPal button |
+| Accounts | `/signup.html`, `/login.html`, Log out in the header. `/my-orders.html` lists the logged-in customer's paid orders with all their details. Guest checkout still works |
 | Rent-to-own | After staff mark a rental returned, its order page offers "buy it" with the rental fee taken off (14 days, one use) |
 | Database | Supabase (Postgres): `products`, `product_options`, `orders`, `order_items`. Staff view at `/admin.html` |
 
@@ -44,6 +45,8 @@ npm test                   # unit tests
 2. Open **SQL Editor**, paste all of `db/schema.sql` and run it. Then paste `db/seed.sql` and run it (12 products, 40 options).
 3. Open **Connect** and copy the **Transaction pooler** connection string (port 6543). Put it in `.env` as `DATABASE_URL`. If the password has special characters, URL-encode them.
 
+Customer logins use Supabase Auth (Authentication > Sign In / Providers > Email). For the class demo, turn **Confirm email** off: the free email sender allows only a few emails per hour, so a confirmation step would block sign-ups. If you leave it on, sign-up shows "check your email" instead of logging in. An existing database needs `db/migrate-step6.sql` and `db/migrate-step7.sql` (both only add columns and indexes).
+
 The schema turns on row level security for all four tables with no policies. That blocks Supabase's public REST API; the Express server connects as the database owner, so it still works. Free projects pause after about a week of inactivity, so open the dashboard before a demo.
 
 ### 2. PayPal sandbox
@@ -59,6 +62,8 @@ The schema turns on row level security for all four tables with no policies. Tha
 | `PAYPAL_CLIENT_ID` | Sandbox app client ID (public; sent to the browser) |
 | `PAYPAL_CLIENT_SECRET` | Sandbox app secret (server only; never sent to the browser) |
 | `PAYPAL_API_BASE` | `https://api-m.sandbox.paypal.com` for the sandbox |
+| `SUPABASE_URL` | Project URL (Supabase > Project Settings > API). Public. With no URL and key, logins are switched off and guests still work |
+| `SUPABASE_ANON_KEY` | The public "anon" / publishable key from the same page. Never use the secret or service-role key |
 | `ADMIN_KEY` | Staff key for `/admin.html`: at least 16 random characters. With no key, the admin API refuses everyone |
 | `PORT` | Local port, default 3000 (ignored on Vercel) |
 
@@ -98,6 +103,7 @@ Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30
 | `POST /api/checkout/create`, `POST /api/checkout/capture` | Payment flow above (rate limited) |
 | `GET /api/orders/by-token/:token` | A paid order, by its private UUID token (404 otherwise), with any rental credits it can still use |
 | `GET /api/orders/by-token/:token/qr.svg` | The QR pickup pass (an SVG that opens the order page) |
+| `GET /api/me/orders` | The logged-in customer's paid orders; needs `Authorization: Bearer <login token>` |
 | `GET /api/admin/orders` | All orders; needs the `x-admin-key` header |
 | `POST /api/admin/orders/GL-1001/returned` | Staff mark a rental returned; starts the 14-day credit window |
 
@@ -109,21 +115,22 @@ Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30
 - Order confirmations use a random UUID, not the guessable order number. Tokens are kept out of the server log, and the confirmation page is not cached and sends no referrer.
 - The admin key is compared in constant time, fails closed when unset or too short, and is rate limited.
 - The checkout, order and admin endpoints are rate limited. The counters live in each server instance's memory, so on Vercel this is a best-effort brake rather than a hard limit.
+- Passwords go from the browser straight to Supabase Auth; our server never sees one. The server only receives the login token and asks Supabase who it belongs to. A bad or expired token is a 401, never silently a guest order. An order's `user_id` comes only from that verified token, never from the request body.
 - Secrets live only in `.env` and Vercel's environment variables.
 
 ## Project layout
 
 ```
-public/        pages (index, product, cart, checkout, order, admin, policies), js/, css/
+public/        pages (index, product, cart, checkout, order, login, signup, my-orders, admin, policies), js/, css/
 src/           index.js (Express app), db.js, orders.js, pricing.js, qr.js, paypal.js, pickup.js, auth.js, routes/
-db/            schema.sql, seed.sql, migrate-step6.sql (adds the credit and protection columns to an existing database)
+db/            schema.sql, seed.sql, migrate-step6.sql and migrate-step7.sql (add the newer columns to an existing database)
 test/          node:test unit tests (pickup times, order validation, PayPal checks, auth)
 AI_NOTES.md    prompts used, every mistake and how it was fixed, design decisions
 ```
 
 ## Known limitations (class project)
 
-- Guest checkout only: no accounts, passwords or logins. No emails are sent.
+- Accounts are email and password only (no password reset page, no email confirmation, no social login). Guest orders are not added to an account made later. No emails are sent.
 - Charged: item prices plus optional damage protection, minus any rent-to-own credit. There is no deposit, and cleaning and late fees are settled by staff at the desk. No sales tax is added.
 - Staff mark a rental as returned in the admin page; the site doesn't track returns by itself.
 - A rental fee can't make an order free: an order total must stay above $0.

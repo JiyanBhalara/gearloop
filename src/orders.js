@@ -101,7 +101,7 @@ async function claimCredits(db, items, byId, now) {
 
 // Saves a `pending` order and its items. Call inside BEGIN/COMMIT on one client.
 // Prices and credits come from the database, never from the browser, so an edited cart can't change what's charged.
-export async function insertPendingOrder(db, { name, email, pickupAt, items, damageProtection = false }, now = new Date()) {
+export async function insertPendingOrder(db, { name, email, pickupAt, items, damageProtection = false, userId = null }, now = new Date()) {
   const { rows: options } = await db.query(
     `SELECT o.id, o.product_id AS "productId", o.kind, o.rental_days AS "rentalDays", o.condition,
             o.price_cents AS "priceCents", p.name AS "productName"
@@ -123,9 +123,9 @@ export async function insertPendingOrder(db, { name, email, pickupAt, items, dam
   if (totalCents <= 0) throw httpError(400, 'The order total must be more than $0');
 
   const { rows: [order] } = await db.query(
-    `INSERT INTO orders (customer_name, email, pickup_at, total_cents, damage_protection_cents)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id, order_number AS "orderNumber"`,
-    [name, email, pickupAt, totalCents, protectionCents]
+    `INSERT INTO orders (customer_name, email, pickup_at, total_cents, damage_protection_cents, user_id)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, order_number AS "orderNumber"`,
+    [name, email, pickupAt, totalCents, protectionCents, userId]
   );
   for (const { o, it, source, creditCents } of lines) {
     await db.query(
@@ -184,6 +184,19 @@ export async function findPaidOrderByToken(db, token) {
     [token]
   );
   return rows[0];
+}
+
+// "My orders": a logged-in customer's paid orders with everything the order page shows. The private token comes
+// back too, because these are their own orders and it opens the pickup pass and the rent-to-own credit.
+export async function listOrdersForUser(db, userId, limit = 100) {
+  const { rows } = await db.query(
+    `SELECT o.order_number AS "orderNumber", o.public_token AS "publicToken", o.status,
+            o.pickup_at AS "pickupAt", o.paid_at AS "paidAt", o.total_cents AS "totalCents",
+            o.damage_protection_cents AS "damageProtectionCents", o.returned_at AS "returnedAt", ${ITEMS_JSON}
+       FROM orders o WHERE o.user_id = $1 AND o.status = 'paid' ORDER BY o.id DESC LIMIT $2`,
+    [userId, limit]
+  );
+  return rows;
 }
 
 // Staff view: every order, newest first, including pending ones (a buyer who paid but never got confirmed shows up here).

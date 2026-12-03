@@ -16,14 +16,15 @@
       <p><strong>About this demo.</strong> GearLoop is an IT310 class project. These policies describe the store we built.
       Payments run through the PayPal sandbox, so no real money moves. Here is how the demo works:</p>
       <ul>
-        <li>There are no accounts, passwords or logins. You check out as a guest with a name and an email, and your order
-          page has a private link.</li>
+        <li>You can create an account (email and password) and log in. Logged-in customers see all their paid orders under
+          "My orders". Guest checkout also works; a guest order has a private link instead.</li>
         <li>After you pay, your order page shows a QR pickup pass. No emails are sent in the demo.</li>
         <li>At checkout you pay the item prices plus optional damage protection ($5 per rented item). There is no deposit.</li>
         <li>Rent-to-own works: once staff mark a rental as returned, its fee comes off the price of buying the same item.</li>
         <li>Handled by staff at the desk or by email, not on the website: cleaning and late fees, cancellations and refunds.
           The demo adds no sales tax.</li>
         <li>We don't collect phone numbers or ID.</li>
+        <li>Old guest orders are not added to an account you create later.</li>
       </ul>
     </div>
 
@@ -50,10 +51,15 @@
       <h3>Who can use GearLoop</h3>
       <p>Rental and purchase is only allowed to people 18 years of age or older. You will also have to have an email address and PayPal account or a card that PayPal will accept.</p>
 
-      <h3>Your order</h3>
-      <p>You check out as a guest, so there is no account or password. Each paid order has its own private link. Anyone who has the
-        link can see the order, so don't share it. If you think someone else placed an order in your name, please email
+      <h3>Your account</h3>
+      <p>You can create an account with your name, an email and a password, and then log in to see all your orders under "My orders".
+        Don't share your password. Our login provider (Supabase) stores it in scrambled (hashed) form, and we never see it. If you think someone
+        else is using your account, or placed an order in your name, please email
         <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> immediately.</p>
+
+      <h3>Guest checkout</h3>
+      <p>You can also check out as a guest. Each paid order has its own private link. Anyone who has the link can see that order,
+        so don't share it. Guest orders are not added to an account you create later.</p>
 
       <h3>Orders</h3>
       <p>When your payment goes through, you see an order page with your order number and a QR pickup pass. Save its link, because it is how you
@@ -66,7 +72,7 @@
       <p>There are real risks involved in camping and hiking. Use the gear as per the instructions of the manufacturer. We are not liable for any injuries resulting from the use of it in a wrong manner.</p>
 
       <h3>What's not allowed</h3>
-      <p>Don't try to get into other people's orders or our database, run bots that copy the site, post fake reviews or pay with someone else's details. We may cancel orders and block anyone who does.</p>
+      <p>Don't try to get into other people's accounts or orders, or our database, run bots that copy the site, post fake reviews or pay with someone else's details. We may cancel orders and block anyone who does.</p>
 
       <h3>Our content</h3>
       <p>The GearLoop name, logo, photos and text are ours. If you wish to copy any of it please ask first.</p>
@@ -95,7 +101,8 @@
             <tr><th scope="col">What we collect</th><th scope="col">Why we need it</th><th scope="col">Where it's stored</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Name and email</th><td>Putting your name on the order, pickup, and contacting you about it</td><td>Our Supabase database</td></tr>
+            <tr><th scope="row">Name and email</th><td>Your account, putting your name on the order, pickup, and contacting you about it</td><td>Our Supabase database and login service</td></tr>
+            <tr><th scope="row">Password</th><td>Logging in</td><td>Supabase's login service keeps it hashed. We can't read it</td></tr>
             <tr><th scope="row">Orders and rental dates</th><td>Knowing the status of your gear and when it's expected to be returned</td><td>Our database</td></tr>
             <tr><th scope="row">Payment details</th><td>Paying for an order</td><td>PayPal only. We don't ever look at or keep card numbers</td></tr>
             <tr><th scope="row">ID shown at pickup</th><td>Checking it's really you</td><td>We look at it. We don't copy or keep it</td></tr>
@@ -106,16 +113,16 @@
       </div>
 
       <h3>Who we share data with</h3>
-      <p>We use PayPal for payment, Vercel to host our site and Supabase to host our database. They receive only data that they need. Data will be shared with police or court pursuant to legal requirements only.</p>
+      <p>We use PayPal for payment, Vercel to host our site and Supabase to host our database and logins. They receive only data that they need. Data will be shared with police or court pursuant to legal requirements only.</p>
 
       <h3>How long we keep it</h3>
-      <p>We keep your orders for as long as we need them for pickups, returns, refunds and our records. Ask us to delete your data and we'll do it within 30 days, except records we are required to keep, for example for tax law.</p>
+      <p>We keep your account and your orders for as long as we need them for pickups, returns, refunds and our records. Ask us to delete your account and data and we'll do it within 30 days, except records we are required to keep, for example for tax law.</p>
 
       <h3>Your choices</h3>
       <p>Email <a href="mailto:gearloop.support@gmail.com">gearloop.support@gmail.com</a> to see, fix or delete your data. We don't send marketing emails.</p>
 
       <h3>Security</h3>
-      <p>The entire site is secured with HTTPS. Our database queries are protected against SQL injection through the use of prepared statements. Payments are verified on our server against PayPal before an order counts as paid. Order links are long random codes that can't be guessed.</p>
+      <p>The entire site is secured with HTTPS. Our database queries are protected against SQL injection through the use of prepared statements. Passwords are hashed by our login provider. Payments are verified on our server against PayPal before an order counts as paid. Order links are long random codes that can't be guessed, and "My orders" only ever shows the orders of the account that is logged in.</p>
 
       <h3>Children</h3>
       <p>GearLoop is for people over the age of 18. We do not knowingly collect data of anyone younger.</p>
@@ -268,13 +275,14 @@
             <tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">What it does</th><th scope="col">How long it lasts</th></tr>
           </thead>
           <tbody>
+            <tr><th scope="row">Login session</th><td>Local storage</td><td>Keeps you logged in</td><td>Until you log out (it renews itself while you use the site)</td></tr>
             <tr><th scope="row">Cart</th><td>Local storage</td><td>Remembers what's in your cart</td><td>Until you check out or clear it</td></tr>
             <tr><th scope="row">PayPal</th><td>Cookies set by PayPal</td><td>Runs the PayPal checkout window</td>
               <td>Set by PayPal (<a href="https://www.paypal.com/us/legalhub/paypal/privacy-full">PayPal's privacy statement</a>)</td></tr>
           </tbody>
         </table>
       </div>
-      <p>You can clear cookies and local storage in your browser settings at any time. If you block them, you can still browse, but you won't be able to keep items in your cart.</p>
+      <p>You can clear cookies and local storage in your browser settings at any time. If you block them, you can still browse, but you won't be able to log in or keep items in your cart.</p>
     </section>
 
     <!-- ===== Accessibility statement ===== -->

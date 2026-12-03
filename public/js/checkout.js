@@ -1,5 +1,6 @@
 import { getConfig, getPickupSlots, createCheckout, captureCheckout } from './api.js';
 import { getItems, syncPrices, totals, clearCart, lineCreditCents } from './cart.js';
+import { getSession, getAccessToken, signOut } from './session.js';
 import { money, esc, campusDay, campusTime } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -57,6 +58,22 @@ function renderSummary() {
 const wantsProtection = () =>
   form.elements.damageProtection.checked && getItems().some((i) => i.kind === 'rent');
 
+// ---------- login ----------
+
+// Logged in: name and email are filled in (still editable) and the order will appear in "My orders".
+// Not logged in: checkout works as a guest, with a link to log in first.
+function showWho() {
+  const session = getSession();
+  const who = $('who');
+  if (session) {
+    who.innerHTML = `Logged in as <strong>${esc(session.email)}</strong>. This order will appear in <a href="/my-orders.html">My orders</a>.`;
+    if (!form.elements.name.value) form.elements.name.value = session.name;
+    if (!form.elements.email.value) form.elements.email.value = session.email;
+  } else {
+    who.innerHTML = 'Checking out as a guest. <a href="/login.html?next=/checkout.html">Log in</a> or <a href="/signup.html?next=/checkout.html">create an account</a> to see this order in My orders later.';
+  }
+}
+
 // ---------- pickup times ----------
 
 // The server decides which times are open (store hours, closed Sundays); this only lists them, grouped by day.
@@ -92,6 +109,12 @@ async function createOrder() {
   lastServerError = '';
   const data = new FormData(form);
   try {
+    const wasLoggedIn = Boolean(getSession());
+    const token = await getAccessToken(); // null for guests; throws if the login service can't be reached
+    if (wasLoggedIn && !token) {
+      // The login was refused (it ran out). Don't turn this into a guest order without the customer knowing.
+      throw new Error('Your login ran out. Please log in again (your cart is kept), or press Pay again to check out as a guest.');
+    }
     const { paypalOrderId } = await createCheckout({
       name: String(data.get('name')).trim(),
       email: String(data.get('email')).trim(),
@@ -103,9 +126,14 @@ async function createOrder() {
         ...(i.credit ? { credit: { token: i.credit.token, itemId: i.credit.itemId } } : {}),
       })),
       damageProtection: wantsProtection(),
-    });
+    }, token);
     return { orderId: paypalOrderId };
   } catch (e) {
+    // The server didn't accept the login token: end the login, so the next try is a plain guest checkout.
+    if (e.status === 401) {
+      await signOut();
+      e.message = 'Your login ran out. Please log in again (your cart is kept), or press Pay again to check out as a guest.';
+    }
     lastServerError = e.message; // e.g. "Choose an available pickup time", sent by our API
     throw e;
   }
@@ -205,6 +233,8 @@ configPromise.then((c) => {
 }, () => {}); // setUpPayPal reports a config failure
 window.addEventListener('cart:change', renderSummary);
 
+showWho();
+window.addEventListener('session:change', showWho);
 renderSummary();
 if (getItems().length > 0) {
   // The saved cart may be old, so refresh prices (the server recomputes the real total anyway).

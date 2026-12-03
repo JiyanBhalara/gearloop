@@ -4,6 +4,7 @@ import pool from '../db.js';
 import { httpError } from '../helpers.js';
 import { getPickupSlots } from '../pickup.js';
 import { DAMAGE_PROTECTION_CENTS } from '../pricing.js';
+import { authSettings, optionalUser } from '../users.js';
 import {
   validateOrder, insertPendingOrder, findOrderByPaypalId, attachPaypalOrder, deletePendingOrder, deleteStaleOrphans, markPaid,
 } from '../orders.js';
@@ -29,7 +30,10 @@ router.use('/checkout', rateLimit({
 // GET /api/config: only public values. The client ID is meant for the browser; the secret never leaves the server.
 router.get('/config', (req, res) => {
   const { clientId } = paypalSettings();
+  const accounts = authSettings(); // the project URL and anon key are public by design; null switches logins off
   res.json({
+    supabaseUrl: accounts?.url ?? null,
+    supabaseAnonKey: accounts?.anonKey ?? null,
     paypalClientId: clientId || null,
     paypalEnvironment: paypalEnvironment(),
     damageProtectionCents: DAMAGE_PROTECTION_CENTS,
@@ -69,11 +73,13 @@ async function savePendingOrder(order) {
 router.post('/checkout/create', async (req, res) => {
   assertPaypalConfigured();
   const order = validateOrder(req.body || {});
+  // A logged-in customer's order is linked to their account. The id comes from the verified token, never the body.
+  const user = await optionalUser(req);
 
   // Housekeeping on the way in; a failure here must not stop a customer from paying.
   await deleteStaleOrphans(pool).catch((e) => console.error('Stale order sweep failed:', e.message));
 
-  const created = await savePendingOrder(order);
+  const created = await savePendingOrder({ ...order, userId: user?.id ?? null });
 
   // The PayPal call stays outside the transaction so a slow network doesn't hold a database connection.
   let paypalOrderId;

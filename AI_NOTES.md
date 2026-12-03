@@ -20,6 +20,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 12 | After step 5 | "go" with the team's policy PDF attached (README and a `policies.html` page from the team's policy text). |
 | 13 | Step 6 | After a gap analysis against the capstone rubric: "I would go with your recommendations... start implementing those, and also change our policies on the website accordingly." (rent-to-own credit at checkout, QR pickup pass, $5 damage protection, policies rewritten to match.) |
 | 14 | After step 6 | "Sunday returns... yes please" and "add to cart from the listing page... redirect to the product page because there are multiple options." |
+| 15 | Step 7 | "log in and log out is really important... I also want to add one more option, My Orders" (customer accounts with Supabase Auth, a My orders page, policies updated). |
 
 ## 2. Mistakes and failed commands
 
@@ -143,6 +144,22 @@ No critical problems (token and item id are checked together in one query, the u
 - **Medium, accepted:** the QR code contains the order's private link, so anyone who photographs the pass can open the order (and spend its credit). A separate short pickup code would fix it, but it is more than this project needs. The policies tell customers not to share the link.
 - **Low, accepted:** the credit expiry isn't checked again at capture (an order made on day 13 can be paid on day 15 while its PayPal order is still open); "returned" is stored per order, not per line, and doesn't record who clicked it; the admin rate limit runs before the key check, so shared-IP users share 20 tries a minute; the cart keeps the credit token in localStorage until payment.
 
+### 22. Step 7: mistakes in my own tests
+
+- A browser test waited for the page "to end in /checkout.html" with a pattern, but the sign-up page's own address (`signup.html?next=/checkout.html`) matched it straight away, so the test looked at the page before sign-up had finished and reported "no session". I changed it to wait for the real path (`location.pathname`). A login left in the browser from the first attempt also redirected the second attempt, so tests now clear storage first. The code was fine.
+- My unit test for "a logged-in checkout saves the user id" passed the order through `validateOrder`, which (correctly) drops any `userId` in the body, so the id never reached the insert. That was the design working, not a bug: I moved the `userId` to after validation (as the route does) and added a test that a body-supplied `userId` is ignored.
+
+### 23. Step 7: security review of my own code
+
+No critical or high problems (the user id comes only from the verified token, "My orders" filters on that id, redirects use an exact allowlist, output is escaped, no cookies so no CSRF). Fixed:
+
+- **A failed token refresh could silently turn a logged-in customer into a guest** (their order would never show in My orders). Now only a refusal from Supabase (4xx) ends the login. A network or Supabase error keeps the login and shows "try again". If the login was refused at checkout, checkout stops with a clear message instead of making a guest order. Browser-tested with mocked 500, 400 and 200 refresh answers.
+- **Garbage "Bearer" tokens each cost a Supabase call.** The server now checks the token looks like a JWT that has not expired before asking Supabase (tests first). This is only a cheap filter; Supabase still decides if it is genuine.
+- **Error handling by message text** (`/log in/i`) replaced by the HTTP status on the error.
+- **Email enumeration:** the sign-up form now gives one message whether or not the email already has an account. Logout now ends only this device's session (`scope=local`). Two tabs renewing at once take a browser lock.
+- **Checked:** the live database has row level security on all four tables, no policies, and no views or functions in `public`, so the public anon key (now returned by `/api/config`) can't read orders through Supabase's own REST API.
+- **Accepted:** no Content-Security-Policy (a strict one could break PayPal's SDK and I can't test that without a real sandbox login); the login tokens are in localStorage, so a script-injection bug elsewhere could read them (every page uses `esc()`); deleting an account at Supabase leaves the old order rows (the policy says deletion is by request, and staff handle it by hand); the `?t=` order links appear in browser history.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
@@ -178,3 +195,7 @@ No critical problems (token and item id are checked together in one query, the u
 - Not tested with real money: the full sandbox flow (rent, pay, mark returned, buy with credit, pay) needs a PayPal sandbox buyer login, which I can't automate. The pages were checked in a browser with mocked API data.
 - Sunday returns (the open question above, now decided by the user): a due date that lands on a Sunday moves to Monday. `public/js/due.js` (`returnDueDate`) does it with the weekday in New York time, tested first in `test/due.test.js` (Thu + 3 days gives Monday; Friday + 3 is already Monday; Saturday + 7 stays Saturday; the March clock change). The order page says "the desk is closed Sunday" next to a moved date, and the rental policy has one sentence about it. The team's deck mockup that says "Return: Sunday" no longer matches the site.
 - "Add to cart" on the gear list is a link to the product page, not a button that adds directly, because each item has several options (rent 3 or 7 days, buy new or used) and the cart needs one chosen. Its screen-reader label says so ("Add X to cart: choose rent or buy on its page"). It is a link because it navigates.
+- Step 7, accounts: login is Supabase Auth, called from the browser (`public/js/session.js`). The browser keeps the session in localStorage; our server never sees a password. It receives the access token in an `Authorization` header and asks Supabase `GET /auth/v1/user` who it belongs to (`src/users.js`), so a logged-out token stops working at once. No Supabase library is used; it is plain `fetch`. The two values the browser needs (project URL and anon key) are public by design and come from `/api/config`; with them unset, logins are off and guests still work.
+- Step 7, orders and accounts: `orders.user_id` (a plain UUID, no foreign key to Supabase's own schema) is set only from the verified token. `GET /api/me/orders` lists only that user's PAID orders and includes each order's private token, because they are the customer's own orders and the token opens the pickup pass and the rent-to-own box. Guest checkout is unchanged. A token that is present but bad is a 401, not a guest order. Old guest orders are not linked to an account made later (a guest order has no verified owner, so matching by typed email would let anyone claim it); the policies say so.
+- Step 7, no email confirmation: Supabase's built-in email sender allows only a few emails per hour, which would break a live demo, so the project turns "Confirm email" off. If it is left on, sign-up says "check your email". There is no password-reset page.
+- Step 7, My orders and the order page share `order-view.js` (the item table), so the two always show the same details.

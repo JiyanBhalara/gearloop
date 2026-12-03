@@ -48,8 +48,11 @@ CREATE TABLE orders (
   -- Optional damage protection ($5 per rented item), already included in total_cents.
   damage_protection_cents INTEGER NOT NULL DEFAULT 0 CHECK (damage_protection_cents >= 0),
   -- Set by staff when the rented gear comes back. Starts the 14-day rent-to-own credit window.
-  returned_at       TIMESTAMPTZ
+  returned_at       TIMESTAMPTZ,
+  -- The logged-in customer (Supabase Auth user id), or NULL for a guest. Shown on the "My orders" page.
+  user_id           UUID
 );
+CREATE INDEX orders_user_id_idx ON orders (user_id) WHERE user_id IS NOT NULL;
 
 CREATE TABLE order_items (
   id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

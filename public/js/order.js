@@ -1,15 +1,9 @@
 import { getOrderByToken } from './api.js';
 import { addToCart } from './cart.js';
-import { returnDueDate } from './due.js';
+import { itemsTable } from './order-view.js';
 import { money, esc, campusDay, campusTime } from './format.js';
 
 const $ = (id) => document.getElementById(id);
-
-// Shown in campus time. A due date on a Sunday (desk closed) moves to Monday.
-function returnBy(pickupAt, rentalDays) {
-  const { date, movedFromSunday } = returnDueDate(pickupAt, rentalDays);
-  return movedFromSunday ? `${campusDay(date)} (the desk is closed Sunday)` : campusDay(date);
-}
 
 // "Loved it?" box: each returned rental whose fee can still count toward buying the same item.
 function renderCredits(credits) {
@@ -49,20 +43,6 @@ function useCredit(order, token, creditItemId, optionId) {
 
 function render(order, token) {
   document.title = `Order ${order.orderNumber} · GearLoop`;
-  const rows = order.items.map((item) => `
-    <tr>
-      <th scope="row">
-        <span class="gear-name">${esc(item.productName)}</span>
-        <span class="kind-tag ${esc(item.kind)}">${esc(item.optionLabel)}</span>
-        ${item.kind === 'rent' ? `<small class="due">Return by end of day ${esc(returnBy(order.pickupAt, item.rentalDays))}</small>` : ''}
-      </th>
-      <td class="num">${item.quantity}</td>
-      <td class="num">${money(item.unitPriceCents * item.quantity)}${item.creditCents > 0
-        ? `<small class="credit-note">Rental credit: −${money(item.creditCents)}</small>` : ''}</td>
-    </tr>`).join('');
-  const protectionRow = order.damageProtectionCents > 0
-    ? `<tr><th scope="row" colspan="2">Damage protection</th><td class="num">${money(order.damageProtectionCents)}</td></tr>` : '';
-
   $('order').innerHTML = `
     <p class="eyebrow">${order.returnedAt ? `Paid · Rental returned ${esc(campusDay(order.returnedAt))}` : 'Paid'}</p>
     <h1>${esc(order.orderNumber)}</h1>
@@ -76,18 +56,7 @@ function render(order, token) {
            alt="QR pickup pass for order ${esc(order.orderNumber)}. Staff scan it to open this order.">
       <figcaption>Pickup pass · ${esc(order.orderNumber)}</figcaption>
     </figure>
-    <div class="table-scroll">
-      <table class="rate-sheet">
-        <thead>
-          <tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Line total</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-        <tfoot>
-          ${protectionRow}
-          <tr><th scope="row" colspan="2">Total paid</th><td class="num total-cell">${money(order.totalCents)}</td></tr>
-        </tfoot>
-      </table>
-    </div>
+    ${itemsTable(order)}
     <p class="fine-print">
       Confirmation for ${esc(order.email)}. PayPal transaction: <code>${esc(order.paypalCaptureId ?? '')}</code>.
       Class project: this was a PayPal sandbox payment, so no real money moved and no email was sent.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateOrder, insertPendingOrder, markPaid, deleteStaleOrphans, markReturned, findRentalCredits, findOrderByPaypalId } from '../src/orders.js';
+import { validateOrder, insertPendingOrder, markPaid, deleteStaleOrphans, markReturned, findRentalCredits, findOrderByPaypalId, listOrdersForUser } from '../src/orders.js';
 
 const NOW = new Date('2026-12-02T05:00:00Z'); // Wed midnight in New York
 const FRIDAY_10AM = '2026-12-04T15:00:00.000Z';
@@ -215,7 +215,7 @@ test('damage protection is $5 per rented item and is saved with the order', asyn
   const result = await insertPendingOrder(db, orderWith([{ optionId: 1, quantity: 2 }], { damageProtection: true }), NOW);
   assert.equal(result.totalCents, 2 * 2500 + 2 * 500); // two tents plus $10 protection
   const insert = db.calls.find((c) => c.sql.includes('INSERT INTO orders'));
-  assert.equal(insert.params.at(-1), 1000); // damage_protection_cents
+  assert.equal(insert.params[4], 1000); // damage_protection_cents
 });
 
 // ---------- marking a rental returned, and reading the credits a customer can use ----------
@@ -286,4 +286,37 @@ test('findOrderByPaypalId can lock the order row so a capture and a replacing ch
 test('markPaid says so when the order row is gone', async () => {
   const db = fakeDb([{ rows: [] }, { rows: [] }]);
   assert.equal(await markPaid(db, 1005, 'CAP1'), undefined); // the capture route turns this into an explicit error
+});
+
+// ---------- accounts: orders belong to a logged-in user ----------
+
+const USER_ID = '3f2b8c1e-9d4a-4e7b-8a1c-0b5d6e7f8a9b';
+
+test('a logged-in checkout saves the user id with the order; a guest saves null', async () => {
+  const make = async (extra) => {
+    const db = fakeDb([{ rows: [RENT_TENT] }, { rows: [{ id: 1012, orderNumber: 'GL-1012' }] }]);
+    // userId is added after validation, the way the route does it with the verified login token.
+    await insertPendingOrder(db, { ...orderWith([{ optionId: 1, quantity: 1 }]), ...extra }, NOW);
+    return db.calls.find((c) => c.sql.includes('INSERT INTO orders'));
+  };
+  const member = await make({ userId: USER_ID });
+  assert.match(member.sql, /user_id/);
+  assert.equal(member.params[5], USER_ID);
+  assert.equal((await make({})).params[5], null);
+});
+
+test('listOrdersForUser returns only the user’s PAID orders, newest first, with the private link token', async () => {
+  const rows = [{ orderNumber: 'GL-1012', publicToken: 'tok', items: [] }];
+  const db = fakeDb([{ rows }]);
+  assert.deepEqual(await listOrdersForUser(db, USER_ID), rows);
+  const { sql, params } = db.calls[0];
+  assert.match(sql, /o\.user_id = \$1/);
+  assert.match(sql, /o\.status = 'paid'/);
+  assert.match(sql, /ORDER BY o\.id DESC/);
+  assert.match(sql, /public_token AS "publicToken"/);
+  assert.equal(params[0], USER_ID);
+});
+
+test('a user id sent in the request body is ignored (it only comes from the login token)', () => {
+  assert.equal('userId' in orderWith([{ optionId: 1, quantity: 1 }], { userId: USER_ID }), false);
 });

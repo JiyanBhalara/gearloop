@@ -89,6 +89,40 @@ export const deletePendingOrder = (db, orderId) =>
 export const deleteStaleOrphans = (db) =>
   db.query("DELETE FROM orders WHERE status = 'pending' AND paypal_order_id IS NULL AND created_at < now() - interval '1 hour'");
 
+// Each order's items as one JSON array. kind and rental_days come from product_options (the order copies only the label).
+const ITEMS_JSON = `COALESCE((
+  SELECT json_agg(json_build_object(
+           'productName', i.product_name, 'optionLabel', i.option_label, 'kind', po.kind,
+           'rentalDays', po.rental_days, 'unitPriceCents', i.unit_price_cents, 'quantity', i.quantity
+         ) ORDER BY i.id)
+    FROM order_items i JOIN product_options po ON po.id = i.option_id
+   WHERE i.order_id = o.id), '[]'::json) AS items`;
+
+// The customer's confirmation. Only PAID orders are returned, so a link for an unpaid order looks like any wrong link.
+export async function findPaidOrderByToken(db, token) {
+  const { rows } = await db.query(
+    `SELECT o.order_number AS "orderNumber", o.customer_name AS "customerName", o.email,
+            o.pickup_at AS "pickupAt", o.total_cents AS "totalCents", o.status,
+            o.paypal_capture_id AS "paypalCaptureId", o.paid_at AS "paidAt", ${ITEMS_JSON}
+       FROM orders o WHERE o.public_token = $1 AND o.status = 'paid'`,
+    [token]
+  );
+  return rows[0];
+}
+
+// Staff view: every order, newest first, including pending ones (a buyer who paid but never got confirmed shows up here).
+export async function listOrders(db, limit = 200) {
+  const { rows } = await db.query(
+    `SELECT o.order_number AS "orderNumber", o.status, o.customer_name AS "customerName", o.email,
+            o.pickup_at AS "pickupAt", o.created_at AS "createdAt", o.paid_at AS "paidAt",
+            o.total_cents AS "totalCents", o.paypal_order_id AS "paypalOrderId",
+            o.paypal_capture_id AS "paypalCaptureId", ${ITEMS_JSON}
+       FROM orders o ORDER BY o.id DESC LIMIT $1`,
+    [limit]
+  );
+  return rows;
+}
+
 // pending -> paid. The status check makes this safe if two capture requests arrive together:
 // only the first one changes the row; the second gets no row back and re-reads the finished order.
 export async function markPaid(db, orderId, captureId) {

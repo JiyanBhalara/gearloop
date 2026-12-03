@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin: orders · GearLoop</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="wrap">
+    <div class="admin-head">
+      <h1>Orders</h1>
+      <button type="button" id="refresh" class="link-button" hidden>Refresh</button>
+      <button type="button" id="sign-out" class="link-button" hidden>Forget key</button>
+    </div>
+
+    <form id="key-form" class="checkout-form" hidden>
+      <label class="field">
+        <span>Admin key</span>
+        <input type="password" name="key" required autocomplete="off">
+      </label>
+      <button type="submit" class="button">Show orders</button>
+    </form>
+
+    <p id="error" class="error" role="alert" hidden></p>
+    <p id="status" class="count" aria-live="polite" hidden></p>
+
+    <div id="orders" hidden></div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="/js/layout.js"></script>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

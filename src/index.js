@@ -2,6 +2,9 @@ import express from 'express';
 import pool from './db.js';
 import productsRouter from './routes/products.js';
 import checkoutRouter from './routes/checkout.js';
+import ordersRouter from './routes/orders.js';
+import adminRouter from './routes/admin.js';
+import { redactTokens } from './auth.js';
 
 const app = express();
 
@@ -11,7 +14,7 @@ if (process.env.VERCEL) app.set('trust proxy', 1);
 // Logs one line per request. Registered before express.json() so broken JSON gets logged too.
 app.use((req, res, next) => {
   const start = Date.now();
-  res.on('finish', () => console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`));
+  res.on('finish', () => console.log(`${req.method} ${redactTokens(req.originalUrl)} ${res.statusCode} ${Date.now() - start}ms`));
   next();
 });
 
@@ -30,6 +33,8 @@ app.get('/api/health', async (req, res) => {
 
 app.use('/api/products', productsRouter);
 app.use('/api', checkoutRouter); // /api/config, /api/pickup-slots, /api/checkout/*
+app.use('/api/orders', ordersRouter); // /api/orders/by-token/:token
+app.use('/api/admin', adminRouter); // /api/admin/orders (needs x-admin-key)
 
 // Vercel serves public/ from its CDN (express.static is ignored there), so only serve it locally.
 // Must come before the 404 handler below.

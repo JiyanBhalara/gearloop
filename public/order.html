@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The private link is in the address bar: don't pass it on to other sites as a Referer. -->
+  <meta name="referrer" content="no-referrer">
+  <title>Your order · GearLoop</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="wrap">
+    <p id="status" class="count" aria-live="polite">Loading…</p>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div id="order" class="confirmation" hidden></div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module" src="/js/layout.js"></script>
+  <script type="module" src="/js/order.js"></script>
+</body>
+</html>

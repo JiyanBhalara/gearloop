@@ -20,5 +20,8 @@ export const getPickupSlots = () => request('/pickup-slots');
 export const createCheckout = (order) => postJson('/checkout/create', order);
 export const captureCheckout = (paypalOrderId) => postJson('/checkout/capture', { paypalOrderId });
 
+export const getOrderByToken = (token) => request(`/orders/by-token/${encodeURIComponent(token)}`);
+export const getAdminOrders = (adminKey) => request('/admin/orders', { headers: { 'x-admin-key': adminKey } });
+
 export const getProducts =(filters = {}) => request(`/products?${new URLSearchParams(compact(filters))}`);
 export const getProduct = (slug) => request(`/products/${encodeURIComponent(slug)}`);

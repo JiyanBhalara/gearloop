@@ -90,23 +90,24 @@ async function createOrder() {
   }
 }
 
-function showPaid({ orderNumber }, pickupLabel) {
-  paid = true;
+// The confirmation page lives at its own private link, so a refresh or a saved link still works.
+function showPaid({ orderNumber, publicToken }) {
+  paid = true; // set first: clearing the cart would otherwise flip this page to "cart is empty"
   clearCart();
   $('checkout').hidden = true;
+  const link = `/order.html?t=${encodeURIComponent(publicToken)}`;
   const done = $('done');
   done.hidden = false;
   done.innerHTML = `
     <p class="eyebrow">Payment received</p>
     <h2>Order ${esc(orderNumber)} is paid.</h2>
-    <p>Pickup: ${esc(pickupLabel)} (Eastern) at the GearLoop desk, NJIT Campus Center.</p>
-    <p><a href="/index.html">Keep browsing</a></p>`;
+    <p><a href="${esc(link)}">View your order</a></p>`;
+  location.replace(link); // replace, so Back doesn't return to a checkout form with an emptied cart
 }
 
 async function onApprove({ orderId }) {
-  const pickupLabel = form.elements.pickupAt.selectedOptions[0]?.text ?? '';
   try {
-    showPaid(await captureCheckout(orderId), pickupLabel); // the server verifies the amount before marking it paid
+    showPaid(await captureCheckout(orderId)); // the server verifies the amount before marking it paid
   } catch (e) {
     showError(`We couldn't confirm your payment (${e.message}). If PayPal charged you, email ${SUPPORT_EMAIL} with PayPal order ${orderId}.`);
     // The server handles a repeated capture safely (it never charges twice), so offer a retry for network hiccups.

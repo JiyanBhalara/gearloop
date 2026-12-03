@@ -16,6 +16,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 8 | Step 3 | "go" (cart: plain-JS `cart.js` with the same localStorage key, cart page, and "Add to cart" on the product page). |
 | 9 | Step 4 | "go" (PayPal sandbox payment: server creates and captures the order, checkout page with the PayPal button, pickup slots from the policy hours). |
 | 10 | Step 4 | "go" (after the security review: apply the fixes, commit, and write the step 4 summary). |
+| 11 | Step 5 | "go" (confirmation page by private link, admin order list protected by a key, database display). |
 
 ## 2. Mistakes and failed commands
 
@@ -75,7 +76,7 @@ PLAN.md said to load the PayPal SDK with `sdk/js?client-id=...&currency=USD&inte
 
 ### 13. Step 4: one thing still unverified
 
-With a fake client ID, PayPal's `findEligibleMethods` says "missing clientToken or clientId auth", even though `createInstance` accepted the client ID (with none at all it asks for "either clientToken or clientId"). I can't tell if that is just PayPal rejecting a fake ID. So the code does not depend on it: if the eligibility check fails, the PayPal button is shown anyway. The real payment path (create order, approve in the popup, capture) can only be tested with a real sandbox app, which needs your client ID and secret.
+With a fake client ID, PayPal's `findEligibleMethods` says "missing clientToken or clientId auth", even though `createInstance` accepted the client ID (with none at all it asks for "either clientToken or clientId"). I can't tell if that is just PayPal rejecting a fake ID. So the code does not depend on it: if the eligibility check fails, the PayPal button is shown anyway. The real payment path (create order, approve in the popup, capture) can only be tested with a real sandbox app, which needs your client ID and secret. **Update:** with a real sandbox app the button showed and payments worked locally and on Vercel (see entry 16 for the bug that came first), so this no longer blocks anything.
 
 ### 14. Step 4: problems found by a security review of my own code
 
@@ -106,6 +107,22 @@ Paying with the sandbox buyer account worked on PayPal's side, but our page show
 - **Left over:** the earlier sandbox payment for GL-1007 is `COMPLETED` at PayPal but `pending` here (its `custom_id` is wrong). It is fake sandbox money; clear the test orders before the demo.
 - **Process note:** I should have created one sandbox order and checked what PayPal stored before handing over the test steps.
 
+### 17. Step 5: mistakes in my own test scripts
+
+- A scratch script imported `J:/IT 310/...` by path and Node refused ("Only URLs with a scheme in: file, data, and node"). On Windows an absolute import needs a `file:///` URL.
+- In PowerShell, `$env:ADMIN_KEY = ""` doesn't create the variable, so `Remove-Item Env:ADMIN_KEY` afterwards threw and stopped the script with a server still running. I stopped the stray server, added `-ErrorAction SilentlyContinue`, and checked (names only) that `.env` has no `ADMIN_KEY`, so the "key not set" test was valid.
+- A Playwright `page.route` mock for the order API stayed active on the next page, so my "bad link" check showed the mocked order. Fixed with `page.unroute` and re-run. Lesson: remove mocks before testing the real behaviour.
+- A screenshot I saved with a relative path landed in `J:\IT 310` (outside the repo). Deleted it.
+
+### 18. Step 5: security review of my own code
+
+The reviewer found no critical or high problems (key comparison, token lookup, SQL, XSS, caching and referrer were all checked and fine). Three low findings:
+
+- **Placeholder key.** `.env.example` had `ADMIN_KEY=change-me-to-a-long-random-string`, which would work as a real key if copied unchanged. Fixed: the example value is empty and the server refuses any `ADMIN_KEY` shorter than 16 characters (503 with a clear message). Test written first, 32 tests pass.
+- **Admin totals cover only 200 orders.** The list is limited to the newest 200, but the "Paid orders" and "Paid value" tiles read as all-time totals. Fixed with a visible note when the limit is reached.
+- **Token in platform logs.** My own log redacts the token, but Vercel's request log and the browser history still contain `/api/orders/by-token/<uuid>`. That comes with a link-based confirmation page, so I accepted it for a class project. Closing it would mean sending the token in a header instead of the path.
+- Also noted again: `/api/checkout/capture` returns the order token to anyone who sends a paid order's PayPal order id. That id is only known to the buyer and PayPal, and the retry button needs it, so I left it.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
@@ -123,4 +140,8 @@ Paying with the sandbox buyer account worked on PayPal's side, but our page show
 - Rate limit on `/api/checkout/*`: 20 requests per minute per visitor (`express-rate-limit`). The counter lives in each server instance's memory, so on Vercel it is a best-effort brake, not a hard limit. Tested locally: calls 1 to 20 got through, 21 and 22 got a 429 with a JSON message, and `/api/products` and `/api/config` were not limited.
 - Review items I chose not to do: `helmet`/CSP (a strict policy could block PayPal's SDK and popup, and I can't test that without a real sandbox app), and making `/checkout/capture` stop returning the order token on repeat calls (the retry button needs it).
 - Notes from the review for step 5: `index.js` logs `req.originalUrl`, so a confirmation URL with the public token would end up in logs (redact it). The admin key check must fail closed (401 if `ADMIN_KEY` is unset) and use `crypto.timingSafeEqual`. Escape name and email in the admin page. The by-token endpoint returns 404 for orders that are not `paid`, and gets a rate limit too.
+- Step 5, confirmation: `GET /api/orders/by-token/:token` returns an order only if the token is a valid UUID, the order is `paid`, and it matches; everything else is the same 404, so a link for an unpaid order looks like any wrong link. There is no lookup by order number (the midterm's `GET /api/orders/GL-1001` was never ported). The response is `Cache-Control: no-store`, the page has `<meta name="referrer" content="no-referrer">`, and the request log replaces any UUID with `[token]`. Checkout now sends the buyer to `/order.html?t=<token>` with `location.replace`, so Back doesn't return to an empty checkout form.
+- Step 5, admin: `GET /api/admin/orders` needs the `x-admin-key` header to equal `ADMIN_KEY`. Both values are hashed with SHA-256 before `timingSafeEqual`, so lengths match and the key's length isn't leaked. No `ADMIN_KEY` on the server gives 503 (closed, and it says why); a wrong or missing key gives 401; 20 tries per minute per instance. The page keeps the key in `sessionStorage` (gone when the tab closes) and forgets it on a 401. The list includes pending orders, so a buyer who paid but never got confirmed (pending with a PayPal order id) is visible. Stats count paid orders only.
+- Return-by dates are shown in campus time (order date plus the rental days). The midterm used the browser's time zone. **Open question for the team:** a 3-day rental picked up on a Thursday is due back on Sunday, and the desk is closed Sundays. I copied the midterm rule ("end of the last rental day") and didn't change the policy.
+- Not tested with a real payment: the redirect from checkout to `order.html` (it only runs after PayPal's approval). The pieces on each side were tested separately: the page with a real token, and the redirect code with `node --check`.
 - `q` in `/api/products` could be an array (`?q=a&q=b`), which crashed the midterm code with a 500. `products.js` now forces it to a string.

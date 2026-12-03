@@ -289,3 +289,7 @@ code { font-size: 0.9em; }
 .check input { margin-top: 4px; }
 .check small { display: block; color: var(--muted); }
 .check[hidden] { display: none; }
+
+/* "Add to cart" on the gear list opens the product page, where the rent and buy options are chosen. */
+.rate-sheet .add-cell { text-align: right; white-space: nowrap; }
+.add-cell .button.small { display: inline-block; text-decoration: none; }

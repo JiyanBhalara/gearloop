@@ -8,7 +8,7 @@ Live site: https://gearloop-commerce.vercel.app
 
 | Graded feature | Where to see it |
 |---|---|
-| Landing page listing products | `/index.html`: 12 products, with filters for activity, kind (rent or buy), condition and price |
+| Landing page listing products | `/index.html`: 12 products, with filters for activity, kind (rent or buy), condition and price. "Add to cart" opens the product page to choose the rent or buy option |
 | Search | The search box on the landing page (matches name and description; filters are kept in the URL) |
 | Cart | `/cart.html`: kept in the browser's localStorage, prices re-checked against the API |
 | PayPal sandbox payment | `/checkout.html`: name, email, pickup time, optional $5-per-rented-item damage protection, then the PayPal button |
@@ -127,5 +127,5 @@ AI_NOTES.md    prompts used, every mistake and how it was fixed, design decision
 - Charged: item prices plus optional damage protection, minus any rent-to-own credit. There is no deposit, and cleaning and late fees are settled by staff at the desk. No sales tax is added.
 - Staff mark a rental as returned in the admin page; the site doesn't track returns by itself.
 - A rental fee can't make an order free: an order total must stay above $0.
-- A rental's "return by" date is the pickup date plus the rental days, which can fall on a Sunday when the desk is closed.
+- A rental's "return by" date is the pickup date plus the rental days; if that is a Sunday (desk closed) it moves to Monday.
 - Orders can't be cancelled or refunded from the site.

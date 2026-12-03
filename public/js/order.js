@@ -1,13 +1,15 @@
 import { getOrderByToken } from './api.js';
 import { addToCart } from './cart.js';
+import { returnDueDate } from './due.js';
 import { money, esc, campusDay, campusTime } from './format.js';
 
 const $ = (id) => document.getElementById(id);
-const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Rentals are due back at the end of the last rental day, counted from pickup.
-// Shown in campus time. Pickups are mid-day, so adding whole days can't land on the wrong date across a clock change.
-const returnBy = (pickupAt, rentalDays) => campusDay(new Date(new Date(pickupAt).getTime() + rentalDays * DAY_MS));
+// Shown in campus time. A due date on a Sunday (desk closed) moves to Monday.
+function returnBy(pickupAt, rentalDays) {
+  const { date, movedFromSunday } = returnDueDate(pickupAt, rentalDays);
+  return movedFromSunday ? `${campusDay(date)} (the desk is closed Sunday)` : campusDay(date);
+}
 
 // "Loved it?" box: each returned rental whose fee can still count toward buying the same item.
 function renderCredits(credits) {

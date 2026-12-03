@@ -74,6 +74,10 @@ function renderRow(product) {
         <span class="activity">${esc(product.activity)}</span>
       </th>
       ${cells.join('')}
+      <td class="add-cell">
+        <a class="button small" href="/product.html?slug=${encodeURIComponent(product.slug)}"
+           aria-label="Add ${esc(product.name)} to cart: choose rent or buy on its page">Add to cart</a>
+      </td>
     </tr>`;
 }
 

@@ -16,13 +16,15 @@ try {
 url.searchParams.delete('sslmode');
 
 // One pool per server instance, created once at module scope so Vercel reuses it between requests.
-// max: 1 keeps connections low: every instance opens its own pool against Supabase's pooler.
+// A small max keeps connections low: every instance opens its own pool against Supabase's pooler. It is 3, not 1,
+// because a payment capture holds one connection while it waits for PayPal, and other requests must not queue behind it.
 const pool = new pg.Pool({
   connectionString: url.toString(),
   // Supabase's pooler uses a certificate chain Node doesn't trust by default.
   // This encrypts the traffic but doesn't verify the server (fine for a class project).
   ssl: { rejectUnauthorized: false },
-  max: 1,
+  max: 3,
+  connectionTimeoutMillis: 10_000, // fail with an error instead of waiting forever for a free connection
 });
 
 // An idle connection dropping shouldn't crash the whole server.

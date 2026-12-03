@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateOrder, insertPendingOrder, markPaid, deleteStaleOrphans, markReturned, findRentalCredits, findOrderByPaypalId, listOrdersForUser } from '../src/orders.js';
+import { validateOrder, insertPendingOrder, markPaid, deleteStaleOrphans, markReturned, findRentalCredits, findOrderByPaypalId, listOrdersForUser, captureAndMarkPaid } from '../src/orders.js';
 
 const NOW = new Date('2026-12-02T05:00:00Z'); // Wed midnight in New York
 const FRIDAY_10AM = '2026-12-04T15:00:00.000Z';
@@ -319,4 +319,69 @@ test('listOrdersForUser returns only the user’s PAID orders, newest first, wit
 
 test('a user id sent in the request body is ignored (it only comes from the login token)', () => {
   assert.equal('userId' in orderWith([{ optionId: 1, quantity: 1 }], { userId: USER_ID }), false);
+});
+
+// ---------- capture: one transaction, row locked, nothing taken twice ----------
+
+// A fake pool: connect() gives a client that logs every query and whether it was released (and how).
+function fakePool(answers, { failRollback = false } = {}) {
+  const log = [];
+  const client = {
+    async query(sql) {
+      const kind = sql.trim().split(/\s+/)[0].toUpperCase();
+      log.push(kind);
+      if (kind === 'ROLLBACK' && failRollback) throw new Error('connection lost');
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(kind)) return { rows: [] };
+      return answers.shift() ?? { rows: [] };
+    },
+    release(broken) { log.push(`RELEASE${broken ? '(broken)' : ''}`); },
+  };
+  return { log, connect: async () => client };
+}
+const PENDING = { id: 7, orderNumber: 'GL-1007', publicToken: 'tok', totalCents: 3500, status: 'pending' };
+const PAID = { ...PENDING, status: 'paid' };
+const deps = (log, over = {}) => ({
+  capture: async () => { log.push('PAYPAL_CAPTURE'); return { fake: 'paypal order' }; },
+  verify: () => ({ id: 'CAP1' }),
+  ...over,
+});
+
+test('captureAndMarkPaid captures inside the transaction, then records the payment and commits', async () => {
+  const pool = fakePool([{ rows: [PENDING] }, { rows: [PAID] }]); // lookup, then the UPDATE
+  const result = await captureAndMarkPaid(pool, 'PAYPAL123', deps(pool.log));
+  assert.deepEqual(result, PAID);
+  assert.deepEqual(pool.log, ['BEGIN', 'SELECT', 'PAYPAL_CAPTURE', 'UPDATE', 'COMMIT', 'RELEASE']);
+});
+
+test('captureAndMarkPaid does not charge twice when the order is already paid', async () => {
+  const pool = fakePool([{ rows: [PAID] }]);
+  assert.deepEqual(await captureAndMarkPaid(pool, 'PAYPAL123', deps(pool.log)), PAID);
+  assert.equal(pool.log.includes('PAYPAL_CAPTURE'), false);
+  assert.deepEqual(pool.log, ['BEGIN', 'SELECT', 'COMMIT', 'RELEASE']);
+});
+
+test('captureAndMarkPaid: unknown PayPal order is a 404 and the transaction is rolled back', async () => {
+  const pool = fakePool([{ rows: [] }]);
+  await assert.rejects(captureAndMarkPaid(pool, 'NOSUCH123', deps(pool.log)), (e) => e.status === 404);
+  assert.deepEqual(pool.log, ['BEGIN', 'SELECT', 'ROLLBACK', 'RELEASE']);
+});
+
+test('captureAndMarkPaid: a capture that fails verification records nothing', async () => {
+  const pool = fakePool([{ rows: [PENDING] }]);
+  const verify = () => { throw Object.assign(new Error('Payment does not match this order'), { status: 409 }); };
+  await assert.rejects(captureAndMarkPaid(pool, 'PAYPAL123', deps(pool.log, { verify })), (e) => e.status === 409);
+  assert.equal(pool.log.includes('UPDATE'), false);
+  assert.deepEqual(pool.log.slice(-2), ['ROLLBACK', 'RELEASE']);
+});
+
+test('captureAndMarkPaid: money taken but no order row to update is an explicit 500, never a silent success', async () => {
+  const pool = fakePool([{ rows: [PENDING] }, { rows: [] }, { rows: [] }]); // lookup; UPDATE matches nothing; re-read finds nothing
+  await assert.rejects(captureAndMarkPaid(pool, 'PAYPAL123', deps(pool.log)), (e) => e.status === 500 && /could not be saved/.test(e.message));
+  assert.equal(pool.log.includes('COMMIT'), false);
+});
+
+test('captureAndMarkPaid throws a dead connection away instead of reusing it', async () => {
+  const pool = fakePool([{ rows: [] }], { failRollback: true });
+  await assert.rejects(captureAndMarkPaid(pool, 'NOSUCH123', deps(pool.log)), (e) => e.status === 404); // the original error wins
+  assert.equal(pool.log.at(-1), 'RELEASE(broken)');
 });

@@ -289,3 +289,37 @@ export async function findRentalCredits(db, token, now = new Date()) {
       .map((o) => ({ id: o.id, kind: 'buy', label: optionLabel(o), priceCents: o.priceCents })),
   }));
 }
+
+// Captures the PayPal payment and records it, all in one transaction that holds a lock on the order row. A second tab
+// that starts a new checkout with the same rental credit would delete this pending order, so it waits until the
+// payment is recorded. `capture` and `verify` are the PayPal functions, passed in so this can be tested without PayPal.
+export async function captureAndMarkPaid(pool, paypalOrderId, { capture, verify }) {
+  const client = await pool.connect();
+  let rollbackFailed = false;
+  try {
+    await client.query('BEGIN');
+    const order = await findOrderByPaypalId(client, paypalOrderId, { lock: true });
+    if (!order) throw httpError(404, 'Order not found');
+    // Already paid (the buyer double-clicked or retried): return the same result instead of capturing twice.
+    if (order.status === 'paid') {
+      await client.query('COMMIT');
+      return order;
+    }
+    const paypalOrder = await capture(paypalOrderId);
+    const { id: captureId } = verify(paypalOrder, order); // status COMPLETED, our order, exact amount
+    const paid = await markPaid(client, order.id, captureId);
+    // Not expected while the row is locked. If it ever happens PayPal has the money, so log the ids for a human.
+    if (!paid) {
+      console.error(`Captured PayPal order ${paypalOrderId} but our order ${order.orderNumber} could not be updated`);
+      throw httpError(500, 'Payment was taken but the order could not be saved');
+    }
+    await client.query('COMMIT');
+    return paid;
+  } catch (err) {
+    // If even ROLLBACK fails (dead connection), keep the original error and discard this connection.
+    await client.query('ROLLBACK').catch(() => { rollbackFailed = true; });
+    throw err;
+  } finally {
+    client.release(rollbackFailed);
+  }
+}

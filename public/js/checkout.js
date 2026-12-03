@@ -52,6 +52,7 @@ function renderSummary() {
   $('protection-row').hidden = protectionCents === 0;
   $('protection-total').textContent = money(protectionCents);
   $('grand-total').textContent = money(totalCents + protectionCents);
+  $('free-warning').hidden = totalCents + protectionCents > 0 || items.length === 0;
 }
 
 // Ticked only counts while the cart has a rental in it.
@@ -208,6 +209,7 @@ async function setUpPayPal() {
   button.hidden = false;
   button.addEventListener('click', async () => {
     if (busy || paid) return;
+    if (!$('free-warning').hidden) return; // the server refuses a $0 order too; say so here instead
     if (!form.reportValidity()) return; // shows the browser's "please fill in..." bubble
     errorBox.hidden = true;
     busy = true;

@@ -6,7 +6,7 @@ import { getPickupSlots } from '../pickup.js';
 import { DAMAGE_PROTECTION_CENTS } from '../pricing.js';
 import { authSettings, optionalUser } from '../users.js';
 import {
-  validateOrder, insertPendingOrder, findOrderByPaypalId, attachPaypalOrder, deletePendingOrder, deleteStaleOrphans, markPaid,
+  validateOrder, insertPendingOrder, attachPaypalOrder, deletePendingOrder, deleteStaleOrphans, captureAndMarkPaid,
 } from '../orders.js';
 import {
   assertPaypalConfigured, paypalSettings, paypalEnvironment, createPaypalOrder, capturePaypalOrder, verifyCapture,
@@ -94,45 +94,13 @@ router.post('/checkout/create', async (req, res) => {
   res.status(201).json({ paypalOrderId, orderNumber: created.orderNumber, totalCents: created.totalCents });
 });
 
-// Captures and records the payment while holding a lock on the order row. A second tab that starts a new checkout
-// with the same rental credit would delete this pending order, so it waits here until the payment is recorded.
-async function captureAndMarkPaid(paypalOrderId) {
-  const client = await pool.connect();
-  let rollbackFailed = false;
-  try {
-    await client.query('BEGIN');
-    const order = await findOrderByPaypalId(client, paypalOrderId, { lock: true });
-    if (!order) throw httpError(404, 'Order not found');
-    // Already paid (the buyer double-clicked or retried): return the same result instead of capturing twice.
-    if (order.status === 'paid') {
-      await client.query('COMMIT');
-      return order;
-    }
-    const paypalOrder = await capturePaypalOrder(paypalOrderId);
-    const capture = verifyCapture(paypalOrder, order); // status COMPLETED, our order, exact amount
-    const paid = await markPaid(client, order.id, capture.id);
-    if (!paid) {
-      // PayPal has the money but our row is gone. Log the ids so staff can refund or fix it by hand.
-      console.error(`Captured PayPal order ${paypalOrderId} but our order ${order.orderNumber} no longer exists`);
-      throw httpError(500, 'Payment was taken but the order could not be saved');
-    }
-    await client.query('COMMIT');
-    return paid;
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => { rollbackFailed = true; });
-    throw err;
-  } finally {
-    client.release(rollbackFailed);
-  }
-}
-
 // POST /api/checkout/capture
 // Body: { paypalOrderId } -> { orderNumber, publicToken }
 router.post('/checkout/capture', async (req, res) => {
   assertPaypalConfigured();
   const paypalOrderId = String(req.body?.paypalOrderId ?? '');
   if (!PAYPAL_ORDER_ID.test(paypalOrderId)) throw httpError(400, 'Invalid PayPal order');
-  const paid = await captureAndMarkPaid(paypalOrderId);
+  const paid = await captureAndMarkPaid(pool, paypalOrderId, { capture: capturePaypalOrder, verify: verifyCapture });
   res.json({ orderNumber: paid.orderNumber, publicToken: paid.publicToken });
 });
 

@@ -26,7 +26,7 @@ function save(session) {
     if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     else localStorage.removeItem(STORAGE_KEY);
   } catch (err) {
-    console.warn('Could not save the login:', err.message); // private mode: the login lasts until the page is closed
+    console.warn('Could not save the login:', err.message); // storage blocked (private mode): the login won't last
   }
   window.dispatchEvent(new Event('session:change'));
 }
@@ -121,7 +121,7 @@ async function renew() {
       return renewed.accessToken;
     } catch (err) {
       // Only a refusal ends the login. A network hiccup or a Supabase outage keeps it, and the caller is told to retry.
-      if (err.status >= 400 && err.status < 500) {
+      if ([400, 401, 403].includes(err.status)) {
         save(null);
         return null;
       }

@@ -38,11 +38,8 @@ document.getElementById('site-header').innerHTML = `
 // Redraw the account links after a login or logout (also one made in another tab).
 const accountBox = document.getElementById('account-links');
 window.addEventListener('session:change', () => { accountBox.innerHTML = accountLinks(); });
-accountBox.addEventListener('click', async (e) => {
-  if (e.target.id !== 'log-out') return;
-  await signOut();
-  // Pages that only make sense logged in go home; the others just refresh their header.
-  if (path === '/my-orders.html') location.replace('/index.html');
+accountBox.addEventListener('click', (e) => {
+  if (e.target.id === 'log-out') signOut(); // my-orders.js leaves its page when the login ends
 });
 
 document.getElementById('site-footer').className = 'site-footer wrap';

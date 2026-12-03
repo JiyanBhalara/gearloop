@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import pool from '../db.js';
 import { httpError } from '../helpers.js';
 import { getPickupSlots } from '../pickup.js';
+import { DAMAGE_PROTECTION_CENTS } from '../pricing.js';
 import {
   validateOrder, insertPendingOrder, findOrderByPaypalId, attachPaypalOrder, deletePendingOrder, deleteStaleOrphans, markPaid,
 } from '../orders.js';
@@ -28,7 +29,11 @@ router.use('/checkout', rateLimit({
 // GET /api/config: only public values. The client ID is meant for the browser; the secret never leaves the server.
 router.get('/config', (req, res) => {
   const { clientId } = paypalSettings();
-  res.json({ paypalClientId: clientId || null, paypalEnvironment: paypalEnvironment() });
+  res.json({
+    paypalClientId: clientId || null,
+    paypalEnvironment: paypalEnvironment(),
+    damageProtectionCents: DAMAGE_PROTECTION_CENTS,
+  });
 });
 
 // GET /api/pickup-slots: the only times the server will accept, as ISO timestamps.
@@ -49,6 +54,10 @@ async function savePendingOrder(order) {
     // Undo the order row if any item insert failed. If even ROLLBACK fails (dead connection), keep the
     // original error and tell the pool to throw this connection away.
     await client.query('ROLLBACK').catch(() => { rollbackFailed = true; });
+    // The unique index on the credit source: another checkout used the same rental credit a moment earlier.
+    if (err.code === '23505' && err.constraint === 'order_items_credit_source_key') {
+      throw httpError(409, 'That rental credit is no longer available');
+    }
     throw err;
   } finally {
     client.release(rollbackFailed);
@@ -56,7 +65,7 @@ async function savePendingOrder(order) {
 }
 
 // POST /api/checkout/create
-// Body: { name, email, pickupAt, items: [{ optionId, quantity }] } -> { paypalOrderId, orderNumber, totalCents }
+// Body: { name, email, pickupAt, items: [{ optionId, quantity, credit? }], damageProtection? } -> { paypalOrderId, orderNumber, totalCents }
 router.post('/checkout/create', async (req, res) => {
   assertPaypalConfigured();
   const order = validateOrder(req.body || {});
@@ -79,22 +88,45 @@ router.post('/checkout/create', async (req, res) => {
   res.status(201).json({ paypalOrderId, orderNumber: created.orderNumber, totalCents: created.totalCents });
 });
 
+// Captures and records the payment while holding a lock on the order row. A second tab that starts a new checkout
+// with the same rental credit would delete this pending order, so it waits here until the payment is recorded.
+async function captureAndMarkPaid(paypalOrderId) {
+  const client = await pool.connect();
+  let rollbackFailed = false;
+  try {
+    await client.query('BEGIN');
+    const order = await findOrderByPaypalId(client, paypalOrderId, { lock: true });
+    if (!order) throw httpError(404, 'Order not found');
+    // Already paid (the buyer double-clicked or retried): return the same result instead of capturing twice.
+    if (order.status === 'paid') {
+      await client.query('COMMIT');
+      return order;
+    }
+    const paypalOrder = await capturePaypalOrder(paypalOrderId);
+    const capture = verifyCapture(paypalOrder, order); // status COMPLETED, our order, exact amount
+    const paid = await markPaid(client, order.id, capture.id);
+    if (!paid) {
+      // PayPal has the money but our row is gone. Log the ids so staff can refund or fix it by hand.
+      console.error(`Captured PayPal order ${paypalOrderId} but our order ${order.orderNumber} no longer exists`);
+      throw httpError(500, 'Payment was taken but the order could not be saved');
+    }
+    await client.query('COMMIT');
+    return paid;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => { rollbackFailed = true; });
+    throw err;
+  } finally {
+    client.release(rollbackFailed);
+  }
+}
+
 // POST /api/checkout/capture
 // Body: { paypalOrderId } -> { orderNumber, publicToken }
 router.post('/checkout/capture', async (req, res) => {
   assertPaypalConfigured();
   const paypalOrderId = String(req.body?.paypalOrderId ?? '');
   if (!PAYPAL_ORDER_ID.test(paypalOrderId)) throw httpError(400, 'Invalid PayPal order');
-
-  const order = await findOrderByPaypalId(pool, paypalOrderId);
-  if (!order) throw httpError(404, 'Order not found');
-
-  // Already paid (the buyer double-clicked or retried): return the same result instead of capturing twice.
-  if (order.status === 'paid') return res.json({ orderNumber: order.orderNumber, publicToken: order.publicToken });
-
-  const paypalOrder = await capturePaypalOrder(paypalOrderId);
-  const capture = verifyCapture(paypalOrder, order); // status COMPLETED, our order, exact amount
-  const paid = await markPaid(pool, order.id, capture.id);
+  const paid = await captureAndMarkPaid(paypalOrderId);
   res.json({ orderNumber: paid.orderNumber, publicToken: paid.publicToken });
 });
 

@@ -11,10 +11,11 @@ Live site: https://gearloop-commerce.vercel.app
 | Landing page listing products | `/index.html`: 12 products, with filters for activity, kind (rent or buy), condition and price |
 | Search | The search box on the landing page (matches name and description; filters are kept in the URL) |
 | Cart | `/cart.html`: kept in the browser's localStorage, prices re-checked against the API |
-| PayPal sandbox payment | `/checkout.html`: name, email, pickup time, then the PayPal button |
+| PayPal sandbox payment | `/checkout.html`: name, email, pickup time, optional $5-per-rented-item damage protection, then the PayPal button |
+| Rent-to-own | After staff mark a rental returned, its order page offers "buy it" with the rental fee taken off (14 days, one use) |
 | Database | Supabase (Postgres): `products`, `product_options`, `orders`, `order_items`. Staff view at `/admin.html` |
 
-Other pages: `/product.html?slug=...` (options and the rent-to-own note), `/order.html?t=...` (private order confirmation) and `/policies.html` (the team's nine policies).
+Other pages: `/product.html?slug=...` (options and the rent-to-own note), `/order.html?t=...` (private order confirmation with a QR pickup pass) and `/policies.html` (the team's nine policies).
 
 ## Stack
 
@@ -78,7 +79,7 @@ Check `https://<your-site>/api/health`: it should say `{"status":"ok","database"
 
 ## How a payment works
 
-1. The browser sends only item ids and quantities, plus name, email and pickup time. It never sends prices.
+1. The browser sends only item ids and quantities, plus name, email, pickup time and the damage protection choice. It never sends prices. A purchase may also carry proof of a returned rental (the rental order's private token and the rental line id); the server works out the credit itself.
 2. `POST /api/checkout/create`: the server checks the pickup slot, looks up the real prices in the database, saves a `pending` order, and creates a PayPal order for the server-computed total.
 3. The buyer approves in the PayPal popup.
 4. `POST /api/checkout/capture`: the server captures the payment, then checks the PayPal order is `COMPLETED`, belongs to our order, and is in USD for the exact total. Only then is the order marked `paid`. Repeating the call is harmless.
@@ -92,16 +93,19 @@ Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30
 |---|---|
 | `GET /api/health` | Server and database check |
 | `GET /api/products`, `GET /api/products/:slug` | Catalog, search and filters |
-| `GET /api/config` | Public PayPal settings (client ID and environment) |
+| `GET /api/config` | Public settings (PayPal client ID and environment, damage protection price) |
 | `GET /api/pickup-slots` | Pickup times the server will accept |
 | `POST /api/checkout/create`, `POST /api/checkout/capture` | Payment flow above (rate limited) |
-| `GET /api/orders/by-token/:token` | A paid order, by its private UUID token (404 otherwise) |
+| `GET /api/orders/by-token/:token` | A paid order, by its private UUID token (404 otherwise), with any rental credits it can still use |
+| `GET /api/orders/by-token/:token/qr.svg` | The QR pickup pass (an SVG that opens the order page) |
 | `GET /api/admin/orders` | All orders; needs the `x-admin-key` header |
+| `POST /api/admin/orders/GL-1001/returned` | Staff mark a rental returned; starts the 14-day credit window |
 
 ## Security notes
 
 - All database queries are parameterized.
 - Prices are always read from the database; the amount PayPal charges is checked again after capture.
+- Rent-to-own credit is worked out on the server from the database. The browser only proves it owns a returned rental with the order's private token. A rental can be used once (unique index), only for the same product, and only within 14 days of the staff-set return time.
 - Order confirmations use a random UUID, not the guessable order number. Tokens are kept out of the server log, and the confirmation page is not cached and sends no referrer.
 - The admin key is compared in constant time, fails closed when unset or too short, and is rate limited.
 - The checkout, order and admin endpoints are rate limited. The counters live in each server instance's memory, so on Vercel this is a best-effort brake rather than a hard limit.
@@ -111,8 +115,8 @@ Pickup slots follow the store hours (every 30 minutes; Mon to Fri 10:00 to 17:30
 
 ```
 public/        pages (index, product, cart, checkout, order, admin, policies), js/, css/
-src/           index.js (Express app), db.js, orders.js, paypal.js, pickup.js, auth.js, routes/
-db/            schema.sql, seed.sql
+src/           index.js (Express app), db.js, orders.js, pricing.js, qr.js, paypal.js, pickup.js, auth.js, routes/
+db/            schema.sql, seed.sql, migrate-step6.sql (adds the credit and protection columns to an existing database)
 test/          node:test unit tests (pickup times, order validation, PayPal checks, auth)
 AI_NOTES.md    prompts used, every mistake and how it was fixed, design decisions
 ```
@@ -120,6 +124,8 @@ AI_NOTES.md    prompts used, every mistake and how it was fixed, design decision
 ## Known limitations (class project)
 
 - Guest checkout only: no accounts, passwords or logins. No emails are sent.
-- Only item prices are charged. The rental deposit, damage protection, cleaning and late fees, and sales tax described in the policies are not charged, and rent-to-own credit is not applied automatically at checkout.
+- Charged: item prices plus optional damage protection, minus any rent-to-own credit. There is no deposit, and cleaning and late fees are settled by staff at the desk. No sales tax is added.
+- Staff mark a rental as returned in the admin page; the site doesn't track returns by itself.
+- A rental fee can't make an order free: an order total must stay above $0.
 - A rental's "return by" date is the pickup date plus the rental days, which can fall on a Sunday when the desk is closed.
 - Orders can't be cancelled or refunded from the site.

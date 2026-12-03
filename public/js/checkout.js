@@ -1,5 +1,5 @@
 import { getConfig, getPickupSlots, createCheckout, captureCheckout } from './api.js';
-import { getItems, syncPrices, totals, clearCart } from './cart.js';
+import { getItems, syncPrices, totals, clearCart, lineCreditCents } from './cart.js';
 import { money, esc, campusDay, campusTime } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,8 @@ const SDK_URLS = {
 let paid = false; // after payment the cart is cleared, but the page must not switch to "cart is empty"
 let busy = false; // blocks a second click while a payment is in progress
 let lastServerError = ''; // our API's own message, which is clearer than PayPal's generic one
+let protectionUnitCents = 500; // per rented item; the server's value replaces this once /api/config loads
+const configPromise = getConfig();
 
 function showError(message) {
   errorBox.textContent = message;
@@ -33,14 +35,27 @@ function renderSummary() {
   $('checkout').hidden = items.length === 0;
   $('summary-items').innerHTML = items.map((i) => `
     <li>
-      <span>${i.quantity} × ${esc(i.productName)}<small>${esc(i.label)}</small></span>
+      <span>${i.quantity} × ${esc(i.productName)}<small>${esc(i.label)}</small>
+        ${i.credit ? `<small class="credit-note">Rental credit: −${money(lineCreditCents(i))}</small>` : ''}</span>
       <span>${money(i.priceCents * i.quantity)}</span>
     </li>`).join('');
-  const { rentCents, buyCents, totalCents } = totals();
+  const { rentCents, buyCents, creditCents, totalCents } = totals();
+  const rentedUnits = items.filter((i) => i.kind === 'rent').reduce((n, i) => n + i.quantity, 0);
+  const protectionCents = wantsProtection() ? protectionUnitCents * rentedUnits : 0;
   $('rent-total').textContent = money(rentCents);
   $('buy-total').textContent = money(buyCents);
-  $('grand-total').textContent = money(totalCents);
+  $('credit-row').hidden = creditCents === 0;
+  $('credit-total').textContent = `−${money(creditCents)}`;
+  $('protection-box').hidden = rentedUnits === 0; // protection only makes sense for rentals
+  $('protection-price').textContent = `${money(protectionUnitCents)} per rented item`;
+  $('protection-row').hidden = protectionCents === 0;
+  $('protection-total').textContent = money(protectionCents);
+  $('grand-total').textContent = money(totalCents + protectionCents);
 }
+
+// Ticked only counts while the cart has a rental in it.
+const wantsProtection = () =>
+  form.elements.damageProtection.checked && getItems().some((i) => i.kind === 'rent');
 
 // ---------- pickup times ----------
 
@@ -81,7 +96,13 @@ async function createOrder() {
       name: String(data.get('name')).trim(),
       email: String(data.get('email')).trim(),
       pickupAt: data.get('pickupAt'),
-      items: getItems().map((i) => ({ optionId: i.optionId, quantity: i.quantity })),
+      // Credit goes up as proof only (token + line id); the server works out the amount itself.
+      items: getItems().map((i) => ({
+        optionId: i.optionId,
+        quantity: i.quantity,
+        ...(i.credit ? { credit: { token: i.credit.token, itemId: i.credit.itemId } } : {}),
+      })),
+      damageProtection: wantsProtection(),
     });
     return { orderId: paypalOrderId };
   } catch (e) {
@@ -124,7 +145,7 @@ async function onApprove({ orderId }) {
 }
 
 async function setUpPayPal() {
-  const config = await getConfig();
+  const config = await configPromise;
   if (!config.paypalClientId) {
     payStatus.textContent = 'Payments are not set up yet.';
     return;
@@ -177,6 +198,11 @@ async function setUpPayPal() {
 
 // Pressing Enter in a field shouldn't submit the form; paying happens through the PayPal button.
 form.addEventListener('submit', (e) => e.preventDefault());
+form.elements.damageProtection.addEventListener('change', renderSummary);
+configPromise.then((c) => {
+  if (Number.isInteger(c.damageProtectionCents)) protectionUnitCents = c.damageProtectionCents;
+  renderSummary();
+}, () => {}); // setUpPayPal reports a config failure
 window.addEventListener('cart:change', renderSummary);
 
 renderSummary();

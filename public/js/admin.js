@@ -1,4 +1,4 @@
-import { getAdminOrders } from './api.js';
+import { getAdminOrders, markReturned } from './api.js';
 import { money, esc, campusDay, campusTime, dateTime } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,7 +31,16 @@ function renderStats(orders) {
 
 function renderRow(o) {
   const items = o.items.map((item) => `
-    <li>${item.quantity} × ${esc(item.productName)} <span class="kind-tag inline ${esc(item.kind)}">${esc(item.optionLabel)}</span></li>`).join('');
+    <li>${item.quantity} × ${esc(item.productName)} <span class="kind-tag inline ${esc(item.kind)}">${esc(item.optionLabel)}</span>
+      ${item.creditCents > 0 ? `<small>rental credit −${money(item.creditCents)}</small>` : ''}</li>`).join('');
+  const hasRentals = o.items.some((i) => i.kind === 'rent');
+  // Only a paid order with a rental can be marked returned, and only once. Returning starts the 14-day credit window.
+  const returned = !hasRentals ? '' : o.returnedAt
+    ? `<small>returned ${esc(dateTime(o.returnedAt))}</small>`
+    : o.status === 'paid'
+      ? `<button type="button" class="link-button" data-return="${esc(o.orderNumber)}">Mark returned</button>`
+      : '';
+  const protection = o.damageProtectionCents > 0 ? `<small>incl. protection ${money(o.damageProtectionCents)}</small>` : '';
   // A pending order with a PayPal id may be a buyer who paid but whose confirmation was lost: look it up in PayPal.
   const paypal = o.paypalCaptureId
     ? `<code>${esc(o.paypalCaptureId)}</code><small>capture</small>`
@@ -45,8 +54,8 @@ function renderRow(o) {
       <td><span class="status ${esc(o.status)}">${esc(o.status)}</span></td>
       <td>${esc(o.customerName)}<small>${esc(o.email)}</small></td>
       <td class="nowrap">${esc(campusDay(o.pickupAt))}, ${esc(campusTime(o.pickupAt))}</td>
-      <td><ul class="item-list">${items}</ul></td>
-      <td class="num">${money(o.totalCents)}</td>
+      <td><ul class="item-list">${items}</ul>${returned}</td>
+      <td class="num">${money(o.totalCents)}${protection}</td>
       <td>${paypal}</td>
     </tr>`;
 }
@@ -92,6 +101,18 @@ keyForm.addEventListener('submit', (e) => {
   load();
 });
 $('refresh').addEventListener('click', load);
+$('orders').addEventListener('click', async (e) => {
+  const orderNumber = e.target.dataset?.return;
+  if (!orderNumber) return;
+  e.target.disabled = true;
+  try {
+    await markReturned(sessionStorage.getItem(KEY_STORAGE), orderNumber);
+    await load();
+  } catch (err) {
+    e.target.disabled = false;
+    setView({ showing: true, message: err.message, isError: true });
+  }
+});
 $('sign-out').addEventListener('click', () => {
   sessionStorage.removeItem(KEY_STORAGE);
   load();

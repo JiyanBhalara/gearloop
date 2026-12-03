@@ -18,6 +18,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 10 | Step 4 | "go" (after the security review: apply the fixes, commit, and write the step 4 summary). |
 | 11 | Step 5 | "go" (confirmation page by private link, admin order list protected by a key, database display). |
 | 12 | After step 5 | "go" with the team's policy PDF attached (README and a `policies.html` page from the team's policy text). |
+| 13 | Step 6 | After a gap analysis against the capstone rubric: "I would go with your recommendations... start implementing those, and also change our policies on the website accordingly." (rent-to-own credit at checkout, QR pickup pass, $5 damage protection, policies rewritten to match.) |
 
 ## 2. Mistakes and failed commands
 
@@ -124,6 +125,23 @@ The reviewer found no critical or high problems (key comparison, token lookup, S
 - **Token in platform logs.** My own log redacts the token, but Vercel's request log and the browser history still contain `/api/orders/by-token/<uuid>`. That comes with a link-based confirmation page, so I accepted it for a class project. Closing it would mean sending the token in a header instead of the path.
 - Also noted again: `/api/checkout/capture` returns the order token to anyone who sends a paid order's PayPal order id. That id is only known to the buyer and PayPal, and the retry button needs it, so I left it.
 
+### 19. Step 6: a chained shell command hung
+
+I chained a Python heredoc, a `||` fallback to `node -e`, a `cat >>` heredoc and `node --test` in one command. It hung and I had to stop it. Nothing had been written (I checked the file length and looked for duplicates). I redid the edits one at a time with the edit tool and a plain heredoc. Lesson: don't chain heredocs and fallbacks in one command.
+
+### 20. Step 6: a wrong date in my own test
+
+My test for the credit expiry expected `2026-12-16`, but a rental returned one day before "now" (Dec 1) plus 14 days is Dec 15. The code was right and my expected value was wrong; I fixed the test, not the code.
+
+### 21. Step 6: security review of my own code
+
+No critical problems (token and item id are checked together in one query, the unique index stops double use, SQL is parameterized, output is escaped). One high finding, one medium and some low ones:
+
+- **High, fixed:** a second checkout with the same credit deletes the first, still-unpaid order. If the first buyer's payment was being captured at that moment, PayPal would take the money and our order row would be gone. Fix: the capture now runs in a transaction that locks the order row (`SELECT ... FOR UPDATE`) before calling PayPal, so the competing delete waits until the payment is recorded and then deletes nothing. Tests written first (the lookup takes a `lock` option), plus a check on the real database: the competing delete stayed blocked while the capture held the row, removed 0 rows afterwards, and the order ended `paid`. The capture also returns a clear 500 and logs the ids if the row is ever missing.
+- **Low, fixed:** the QR link is built from the `Host` header. It is now checked against a hostname pattern (400 otherwise), and the SVG response sends `X-Content-Type-Options: nosniff`.
+- **Medium, accepted:** the QR code contains the order's private link, so anyone who photographs the pass can open the order (and spend its credit). A separate short pickup code would fix it, but it is more than this project needs. The policies tell customers not to share the link.
+- **Low, accepted:** the credit expiry isn't checked again at capture (an order made on day 13 can be paid on day 15 while its PayPal order is still open); "returned" is stored per order, not per line, and doesn't record who clicked it; the admin rate limit runs before the key check, so shared-IP users share 20 tries a minute; the cart keeps the credit token in localStorage until payment.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).
@@ -150,3 +168,10 @@ The reviewer found no critical or high problems (key comparison, token lookup, S
 - Checked before publishing the accessibility statement: the site has no product images (so "all product images have alt text" is true but empty), the main text and background color pairs all pass WCAG AA contrast (lowest 4.79:1), and I did not test keyboard use or a screen reader.
 - The terms promise "the date it will be effective" for changes. I did not invent an effective date for the page.
 - `q` in `/api/products` could be an array (`?q=a&q=b`), which crashed the midterm code with a 500. `products.js` now forces it to a string.
+- Step 6, rent-to-own credit: the credit is the rental fee of one returned rental line, and it can be used to buy the same product in any buy option (new or used). It is capped at the price of the bought line and the order total must stay above $0. It lasts 14 days from `orders.returned_at`, which only staff set (admin page "Mark returned", `POST /api/admin/orders/:orderNumber/returned`). A rental line can be used once: a unique index on `order_items.credit_source_item_id`, where "used" means a paid order holds it. The browser proves ownership with the rental order's private token plus the line id; the server recomputes the amount and ignores any amount from the browser. Wrong token, unknown line and already used all give one message, so nothing is revealed about other orders. An earlier unpaid order holding the credit (for example a closed PayPal window) is deleted, but only after ownership is proven.
+- Step 6, damage protection: $5 per rented unit (`DAMAGE_PROTECTION_CENTS`), saved in `orders.damage_protection_cents` and included in `total_cents`, so PayPal is asked for the full amount and the existing exact-cents check still covers it. A tick box shows only when the cart has a rental.
+- Step 6, QR pickup pass: `GET /api/orders/by-token/:token/qr.svg` draws an SVG (package `qrcode-generator`) that opens the order page. No image files and no outside service. It has alt text.
+- Step 6, migration: `db/migrate-step6.sql` only adds columns and one index (safe to run twice). I ran it on the live Supabase database myself, after checking it changes no existing data; `schema.sql` has the same changes for a fresh database.
+- Step 6, what I did NOT build, by agreement with the user: accounts and logins, order and reminder emails, the $50 deposit, charging cleaning or late fees, sales tax, and cancel or refund buttons. The policies now say these are settled by staff at the desk or by email, or are not in the demo. The policies page was edited to match (deposit removed, account/password/login/email text removed, rent-to-own and damage protection explained as built).
+- Step 6, test method: unit tests with a fake database (58 pass), plus a run of the whole rent, return, buy-with-credit, reuse and wrong-token flow against the real database inside a transaction that was rolled back (no rows were left behind). Order numbers still advance, because a rolled-back insert uses up a sequence value.
+- Not tested with real money: the full sandbox flow (rent, pay, mark returned, buy with credit, pay) needs a PayPal sandbox buyer login, which I can't automate. The pages were checked in a browser with mocked API data.

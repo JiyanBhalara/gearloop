@@ -44,7 +44,11 @@ CREATE TABLE orders (
   paypal_order_id   TEXT,
   paypal_capture_id TEXT,
   paid_at           TIMESTAMPTZ,
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Optional damage protection ($5 per rented item), already included in total_cents.
+  damage_protection_cents INTEGER NOT NULL DEFAULT 0 CHECK (damage_protection_cents >= 0),
+  -- Set by staff when the rented gear comes back. Starts the 14-day rent-to-own credit window.
+  returned_at       TIMESTAMPTZ
 );
 
 CREATE TABLE order_items (
@@ -55,8 +59,14 @@ CREATE TABLE order_items (
   product_name     TEXT NOT NULL,
   option_label     TEXT NOT NULL,              -- e.g. "Rent 7 days", "Buy used (like new)"
   unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
-  quantity         INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 5)
+  quantity         INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 5),
+  -- Rent-to-own: the rental line whose fee was taken off this purchase, and how much was taken off.
+  credit_cents          INTEGER NOT NULL DEFAULT 0 CHECK (credit_cents >= 0),
+  credit_source_item_id INTEGER REFERENCES order_items(id) ON DELETE SET NULL
 );
+
+-- A rental can be turned into credit only once.
+CREATE UNIQUE INDEX order_items_credit_source_key ON order_items (credit_source_item_id) WHERE credit_source_item_id IS NOT NULL;
 
 -- A PayPal order or capture belongs to exactly one of our orders (NULLs are allowed until payment).
 CREATE UNIQUE INDEX orders_paypal_order_id_key   ON orders (paypal_order_id)   WHERE paypal_order_id IS NOT NULL;

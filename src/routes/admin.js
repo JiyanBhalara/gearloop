@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import pool from '../db.js';
 import { httpError } from '../helpers.js';
 import { adminKeyMatches, adminKeyIsStrongEnough } from '../auth.js';
-import { listOrders } from '../orders.js';
+import { listOrders, markReturned } from '../orders.js';
 
 // Mounted at /api/admin. Everything here needs the x-admin-key header to equal the ADMIN_KEY environment variable.
 const router = Router();
@@ -29,6 +29,11 @@ router.use((req, res, next) => {
 // GET /api/admin/orders
 router.get('/orders', async (req, res) => {
   res.json(await listOrders(pool));
+});
+
+// POST /api/admin/orders/GL-1001/returned -> the rental came back; starts the customer's 14-day credit window.
+router.post('/orders/:orderNumber/returned', async (req, res) => {
+  res.json(await markReturned(pool, req.params.orderNumber));
 });
 
 export default router;

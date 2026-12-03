@@ -1,4 +1,4 @@
-import { getItems, MAX_QTY, setQuantity, removeFromCart, syncPrices, totals } from './cart.js';
+import { getItems, MAX_QTY, setQuantity, removeFromCart, syncPrices, totals, lineCreditCents } from './cart.js';
 import { money, esc } from './format.js';
 
 const rows = document.getElementById('rows');
@@ -16,6 +16,7 @@ function renderRow(item) {
       <th scope="row">
         <a class="gear-name" href="/product.html?slug=${encodeURIComponent(item.slug)}">${esc(item.productName)}</a>
         <span class="kind-tag ${item.kind}">${esc(item.label)}</span>
+        ${item.credit ? `<small class="credit-note">Rental credit: −${money(lineCreditCents(item))}</small>` : ''}
       </th>
       <td class="num hide-sm">${money(item.priceCents)}</td>
       <td class="num">
@@ -33,9 +34,11 @@ function render() {
   document.getElementById('cart').hidden = items.length === 0;
   rows.innerHTML = items.map(renderRow).join('');
 
-  const { rentCents, buyCents, totalCents } = totals();
+  const { rentCents, buyCents, creditCents, totalCents } = totals();
   document.getElementById('rent-total').textContent = money(rentCents);
   document.getElementById('buy-total').textContent = money(buyCents);
+  document.getElementById('credit-row').hidden = creditCents === 0;
+  document.getElementById('credit-total').textContent = `−${money(creditCents)}`;
   document.getElementById('grand-total').textContent = money(totalCents);
 }
 

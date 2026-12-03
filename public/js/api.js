@@ -22,6 +22,8 @@ export const captureCheckout = (paypalOrderId) => postJson('/checkout/capture', 
 
 export const getOrderByToken = (token) => request(`/orders/by-token/${encodeURIComponent(token)}`);
 export const getAdminOrders = (adminKey) => request('/admin/orders', { headers: { 'x-admin-key': adminKey } });
+export const markReturned = (adminKey, orderNumber) =>
+  request(`/admin/orders/${encodeURIComponent(orderNumber)}/returned`, { method: 'POST', headers: { 'x-admin-key': adminKey } });
 
 export const getProducts =(filters = {}) => request(`/products?${new URLSearchParams(compact(filters))}`);
 export const getProduct = (slug) => request(`/products/${encodeURIComponent(slug)}`);

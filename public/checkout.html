@@ -40,9 +40,17 @@
           </select>
         </label>
 
+        <label id="protection-box" class="check" hidden>
+          <input type="checkbox" name="damageProtection">
+          <span>
+            Add damage protection (<span id="protection-price"></span>)
+            <small>Covers accidental damage to your rented gear. See the <a href="/policies.html#rental">rental policy</a>.</small>
+          </span>
+        </label>
+
         <p class="fine-print">
           Class project: payments run in the PayPal <strong>sandbox</strong>, so no real money moves.
-          The demo charges item prices only. It doesn't collect the rental deposit or damage protection.
+          You pay the item prices plus optional damage protection. There is no deposit.
           By paying you agree to our <a href="/policies.html">terms and policies</a>.
         </p>
 
@@ -60,6 +68,8 @@
         <dl>
           <div><dt>Rentals</dt><dd id="rent-total"></dd></div>
           <div><dt>Purchases</dt><dd id="buy-total"></dd></div>
+          <div id="credit-row" hidden><dt>Rental credit</dt><dd id="credit-total"></dd></div>
+          <div id="protection-row" hidden><dt>Damage protection</dt><dd id="protection-total"></dd></div>
           <div class="grand"><dt>Total</dt><dd id="grand-total"></dd></div>
         </dl>
       </aside>

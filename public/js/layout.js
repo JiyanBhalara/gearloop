@@ -15,7 +15,7 @@ const current = (href) => (path === href ? ' aria-current="page"' : '');
 function accountLinks() {
   const session = getSession();
   if (!session) {
-    return `<a href="/login.html"${current('/login.html')}>Log in</a><a href="/signup.html"${current('/signup.html')}>Sign up</a>`;
+    return `<a href="/login.html"${current('/login.html')}>Log in</a><a href="/signup.html" class="nav-button"${current('/signup.html')}>Sign up</a>`;
   }
   const who = session.name || session.email;
   return `<a href="/my-orders.html"${current('/my-orders.html')}>My orders</a>

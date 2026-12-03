@@ -1,5 +1,6 @@
 import { getProducts, compact } from './api.js';
 import { money, conditionName, esc } from './format.js';
+import { getSession } from './session.js';
 
 const form = document.getElementById('filters');
 const rows = document.getElementById('rows');
@@ -139,3 +140,9 @@ for (const button of document.querySelectorAll('.js-clear')) {
 const initial = filtersFromUrl();
 writeForm(initial);
 load(initial);
+
+// The "log in or sign up" banner is for visitors who aren't logged in; it follows a login or logout (also in another tab).
+const banner = document.getElementById('account-banner');
+const showBanner = () => { banner.hidden = Boolean(getSession()); };
+showBanner();
+window.addEventListener('session:change', showBanner);

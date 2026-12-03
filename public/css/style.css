@@ -309,3 +309,11 @@ code { font-size: 0.9em; }
 .order-card { max-width: 720px; margin: 0 0 28px; padding: 16px 20px; background: var(--card); border: 1px solid var(--rule); border-top: 3px solid var(--forest); }
 .order-card h2 { display: inline; margin: 0 8px 0 0; font-size: 1.5rem; letter-spacing: 0.02em; }
 .order-meta { margin: 6px 0 12px; color: var(--muted); font-size: 0.92rem; }
+
+.site-header nav a.nav-button { padding: 4px 12px; border: 1px solid var(--paper); border-radius: 2px; }
+.site-header nav a.nav-button:hover, .site-header nav a.nav-button[aria-current="page"] { background: var(--paper); color: var(--forest); border-color: var(--paper); }
+.account-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 24px; }
+.banner-actions { display: flex; gap: 8px; }
+.button.outline { background: transparent; color: var(--forest); border: 1px solid var(--forest); }
+.button.outline:hover { background: var(--forest); color: var(--paper); }
+.banner-actions .button { text-decoration: none; }

@@ -22,6 +22,15 @@
       </ul>
     </section>
 
+    <!-- Shown only to visitors who are not logged in (catalog.js). Browsing and guest checkout need no account. -->
+    <p id="account-banner" class="notice account-banner" hidden>
+      <span><strong>Have an account?</strong> Log in to see all your orders in one place. New here? Create one in a minute.</span>
+      <span class="banner-actions">
+        <a href="/login.html" class="button small">Log in</a>
+        <a href="/signup.html" class="button small outline">Sign up</a>
+      </span>
+    </p>
+
     <div class="catalog">
       <!-- Field names match the query parameters of GET /api/products and of this page's URL. -->
       <form class="filters" id="filters" aria-label="Filters">

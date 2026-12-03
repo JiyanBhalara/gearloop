@@ -93,7 +93,9 @@ function translateError(err) {
 }
 
 // Creates the PayPal order for exactly our server-computed total. custom_id lets us match it back to our order.
-export async function createPaypalOrder({ totalCents, orderId, orderNumber }) {
+export async function createPaypalOrder({ id: orderId, totalCents, orderNumber }) {
+  // A missing id once turned into the text "undefined" in custom_id, so fail loudly instead.
+  if (!Number.isInteger(orderId)) throw new Error('createPaypalOrder needs the saved order id');
   try {
     const order = await paypalRequest('/v2/checkout/orders', {
       method: 'POST',
@@ -143,7 +145,10 @@ export function verifyCapture(paypalOrder, order) {
   // custom_id ties the PayPal order to ours. PayPal can echo it on the purchase unit or on the capture,
   // so check whichever is present (the order was also found through the PayPal id we stored ourselves).
   const customIds = [unit.custom_id, capture.custom_id].filter((id) => id !== undefined);
-  if (customIds.some((id) => id !== String(order.id))) throw httpError(409, 'Payment does not match this order');
+  if (customIds.some((id) => id !== String(order.id))) {
+    console.error(`custom_id mismatch for ${order.orderNumber}: expected ${JSON.stringify(String(order.id))}, unit=${JSON.stringify(unit.custom_id)}, capture=${JSON.stringify(capture.custom_id)}`);
+    throw httpError(409, 'Payment does not match this order');
+  }
   if (paypalOrder.status !== 'COMPLETED' || capture.status !== 'COMPLETED') {
     throw httpError(402, 'Payment is not complete yet');
   }

@@ -80,7 +80,8 @@ const tokenRoute = { path: '/v1/oauth2/token', method: 'POST', body: { access_to
 
 test('createPaypalOrder sends exactly the server total, tied to our order id', async () => {
   await withFakePaypal([tokenRoute, { path: '/v2/checkout/orders', method: 'POST', status: 201, body: { id: 'PP-ORDER-1' } }], async (calls) => {
-    const id = await createPaypalOrder({ totalCents: 35200, orderId: 1005, orderNumber: 'GL-1005' });
+    // Same shape insertPendingOrder returns and the checkout route passes in: { id, orderNumber, totalCents }.
+    const id = await createPaypalOrder({ id: 1005, orderNumber: 'GL-1005', totalCents: 35200 });
     assert.equal(id, 'PP-ORDER-1');
     const create = calls.find((c) => c.url.endsWith('/v2/checkout/orders'));
     const body = JSON.parse(create.body);

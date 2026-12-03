@@ -90,6 +90,22 @@ After writing step 4 I had the code reviewed for security before committing. Rea
 - **PayPal retry safety.** The create request id now includes a random part, so a retry after an error can't be answered with an old cached response. Added unique indexes so one PayPal order or capture can belong to only one of our orders. **These are in `db/schema.sql` but not yet applied to the live Supabase database (SQL in the step 4 summary).**
 - **Dropped connection after paying.** The "We couldn't confirm your payment" message now has a "Check payment again" button. The server already handles repeated captures safely.
 
+### 15. Step 4: my test command gave "Invalid JSON" (the AI's mistake)
+
+The step 4 summary gave a `curl.exe -d '{"name":"A",...}'` command. In Windows PowerShell 5.1 the inner double quotes are lost when the string is passed to `curl.exe`, so the server received broken JSON and correctly answered `{"error":"Invalid JSON"}` (400). The server was fine. Fix: write the JSON to a file with a here-string and send it with `--data-binary "@file"`. With that, the Sunday pickup time returned HTTP 400 `Choose an available pickup time (closed Sundays)`. Lesson: I wrote that command without running it first. Test commands given to the user should be run once before sending.
+
+### 16. Step 4: the first real sandbox payment hit "Payment does not match this order" (the AI's bug)
+
+Paying with the sandbox buyer account worked on PayPal's side, but our page showed the 409 "Payment does not match this order" and the order stayed `pending`. This was the check I had worried about in the review, but the cause was different from my guess:
+
+- **Cause:** `insertPendingOrder` returns `{ id, orderNumber, totalCents }` and the route passes that to `createPaypalOrder`, which was written to read `orderId`. That was always `undefined`, so PayPal received `custom_id: "undefined"`. The verify check compared it with the real id (e.g. `1007`) and correctly refused to mark the order paid. The money check did its job: no order was marked paid by mistake.
+- **How I found it:** the browser console only showed the 409. I added a server log line with the compared ids, then asked PayPal about the order with a small read-only script (`GET /v2/checkout/orders/<id>`, printing only id and amount fields, never keys). It showed `custom_id: "undefined"`.
+- **Why my tests missed it:** the unit test called `createPaypalOrder({ orderId: 1005, ... })` by hand, matching the function's own wrong signature instead of the object the real route passes. Lesson: build test inputs the way the real caller does.
+- **Fix:** write the failing test first (it failed with `'undefined'` instead of `'1005'`), then change the parameter to `{ id: orderId, ... }`. Added a guard that throws if the id is not an integer. All 27 tests pass.
+- **Verified for real:** created a new order through the API against the sandbox; PayPal's copy had `custom_id: "1008"` and `PAYER_ACTION_REQUIRED`. That also shows PayPal accepts the `experience_context` settings.
+- **Left over:** the earlier sandbox payment for GL-1007 is `COMPLETED` at PayPal but `pending` here (its `custom_id` is wrong). It is fake sandbox money; clear the test orders before the demo.
+- **Process note:** I should have created one sandbox order and checked what PayPal stored before handing over the test steps.
+
 ## 3. Ideas / decisions
 
 - `pg` lets `sslmode=` in the connection URL override the `ssl` option in code. `db.js` removes `sslmode` from the URL and sets SSL itself, so a pasted Supabase string works either way. I haven't yet confirmed this against the real Supabase pooler (to be tested in step 0).

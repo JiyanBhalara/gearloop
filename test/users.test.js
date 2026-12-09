@@ -6,7 +6,8 @@ const SETTINGS = { url: 'https://abc.supabase.co', anonKey: 'anon-key-value' };
 // A login token is a JWT: header.payload.signature, where the payload says when it expires.
 const jwt = (payload) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.c2lnbmF0dXJl`;
 const NOW = new Date('2026-12-03T12:00:00Z');
-const TOKEN = jwt({ exp: Math.floor(NOW.getTime() / 1000) + 3600 });
+// optionalUser reads the real clock, so this token must expire an hour after the real "now". (A fixed date made it expire and the test fail.)
+const TOKEN = jwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
 const USER_ID = '3f2b8c1e-9d4a-4e7b-8a1c-0b5d6e7f8a9b';
 const reply = (status, body) => async () => ({ status, ok: status >= 200 && status < 300, json: async () => body });
 const req = (authorization) => ({ get: (name) => (name.toLowerCase() === 'authorization' ? authorization : undefined) });

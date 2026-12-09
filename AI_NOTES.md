@@ -22,6 +22,7 @@ Built with Claude Code in VS Code on Windows. Three sections: prompts I used, mi
 | 14 | After step 6 | "Sunday returns... yes please" and "add to cart from the listing page... redirect to the product page because there are multiple options." |
 | 15 | Step 7 | "log in and log out is really important... I also want to add one more option, My Orders" (customer accounts with Supabase Auth, a My orders page, policies updated). |
 | 16 | Final review | "Do a final review of the codebase and I hope everything is ready and works properly." |
+| 17 | Slide deck | A teammate's first draft of the capstone deck: "analyze this first and then see what we can improve and improve or update the slides accordingly, use the humanizer to write the content." (Claims checked against the site and the sources, slides rewritten in the same style, screenshots taken from the live site, speaker notes added.) |
 
 ## 2. Mistakes and failed commands
 
@@ -180,6 +181,10 @@ What I ran, and what I did not:
 - **Live site (https://gearloop-commerce.vercel.app):** pages return 200, `/api/config` has the Supabase URL and key, real login and logout work, a logged-in `create` gave $35 + $5 protection = $40, and buying with the credit from GL-1007 gave $229 - $35 = $194.00 (a retry replaces the earlier unpaid order). The test orders made by these checks were deleted.
 - **Not tested by me:** clicking "Approve" in PayPal for the credit purchase (needs the sandbox buyer login), a screen reader, and keyboard-only use. Not built, on purpose: password reset, order emails, cancel/refund buttons, a deposit, cleaning/late fee charging, sales tax.
 - **Leftovers to clear before recording:** old test orders in the database (`TRUNCATE orders, order_items RESTART IDENTITY CASCADE;`) and the test users in Supabase Auth (`gearloop.test.*`, `gearloop.probe.*`).
+
+### 27. A test that stopped passing because of the date (the AI's mistake)
+
+While checking the "81 tests pass" claim for the slide deck, one test failed: `optionalUser: no header means guest...` got a 401 where it expected a user. The fake login token in `test/users.test.js` was built to expire an hour after a fixed date (2026-12-03 12:00 UTC), but `optionalUser` checks the real clock, so once that hour passed the token counted as expired. The app was right and the test was wrong. The test token now expires an hour after the real time, and all 81 tests pass again. Lesson: a test of code that reads the real clock should not hard-code a date. The earlier final review (#26) passed only because it ran on that same day.
 
 ## 3. Ideas / decisions
 
